@@ -1,0 +1,141 @@
+// <copyright file="OpenScaleDocumentTests.cs" company="Maomi">
+// Copyright (c) Maomi. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// Github link: https://github.com/whuanle/maomi
+// </copyright>
+
+using System.Text.Json;
+using Xunit;
+
+namespace Maomi.OpenScale.Tests;
+
+public class OpenScaleDocumentTests : IClassFixture<TestApplicationFactory>
+{
+    private readonly TestApplicationFactory _factory;
+
+    public OpenScaleDocumentTests(TestApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task Default_document_excludes_face_paths()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = json.RootElement.GetProperty("paths");
+
+        Assert.True(paths.TryGetProperty("/api/weather", out _));
+        // /api/openx 不命中 /api/open 前缀（按路径段匹配），保留在主文档
+        Assert.True(paths.TryGetProperty("/api/openx", out _));
+        Assert.False(paths.TryGetProperty("/api/open/ping", out _));
+        Assert.False(paths.TryGetProperty("/api/inner/secret", out _));
+    }
+
+    [Fact]
+    public async Task Face_document_contains_only_face_paths()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/open.json");
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = json.RootElement.GetProperty("paths");
+
+        Assert.True(paths.TryGetProperty("/api/open/ping", out _));
+        Assert.False(paths.TryGetProperty("/api/weather", out _));
+        Assert.False(paths.TryGetProperty("/api/openx", out _));
+        Assert.False(paths.TryGetProperty("/api/inner/secret", out _));
+    }
+
+    [Fact]
+    public async Task Face_document_is_self_contained()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/open.json");
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var schemas = json.RootElement.GetProperty("components").GetProperty("schemas");
+
+        // open 机器面可达的 schema：PingResult + 统一错误 TestError
+        Assert.True(schemas.TryGetProperty("PingResult", out _));
+        Assert.True(schemas.TryGetProperty("TestError", out _));
+
+        // 主文档接口的 WeatherForecast 不可达，应被裁剪
+        Assert.False(schemas.TryGetProperty("WeatherForecast", out _));
+    }
+
+    [Fact]
+    public async Task Type_mappers_map_types_to_string()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var forecast = json.RootElement
+            .GetProperty("components")
+            .GetProperty("schemas")
+            .GetProperty("WeatherForecast")
+            .GetProperty("properties");
+
+        // long / DateTimeOffset / Guid 均映射为字符串
+        Assert.Equal("string", forecast.GetProperty("id").GetProperty("type").GetString());
+        Assert.Equal("string", forecast.GetProperty("date").GetProperty("type").GetString());
+        Assert.Equal("string", forecast.GetProperty("traceId").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Error_responses_added_to_operations()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var operation = json.RootElement
+            .GetProperty("paths")
+            .GetProperty("/api/weather")
+            .GetProperty("get");
+        var responses = operation.GetProperty("responses");
+
+        foreach (var statusCode in new[] { "400", "401", "403", "409", "500" })
+        {
+            Assert.True(responses.TryGetProperty(statusCode, out var errorResponse), $"缺少 {statusCode} 错误响应");
+            var content = errorResponse.GetProperty("content");
+            var refValue = content.GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+            Assert.Contains("TestError", refValue, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Production_exposes_only_configured_faces()
+    {
+        using var factory = new ProductionApplicationFactory();
+        var client = factory.CreateClient();
+
+        // 主文档与未暴露的机器面返回 404
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/openapi/inner.json")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/swagger")).StatusCode);
+
+        // 配置了 ExposeInProduction 的机器面仍可用
+        var response = await client.GetAsync("/openapi/open.json");
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Development_exposes_all_documents_and_ui()
+    {
+        var client = _factory.CreateClient();
+
+        Assert.True((await client.GetAsync("/openapi/v1.json")).IsSuccessStatusCode);
+        Assert.True((await client.GetAsync("/openapi/open.json")).IsSuccessStatusCode);
+        Assert.True((await client.GetAsync("/openapi/inner.json")).IsSuccessStatusCode);
+        Assert.True((await client.GetAsync("/swagger")).IsSuccessStatusCode);
+    }
+}

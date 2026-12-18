@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.2.11408.102
@@ -188,15 +188,15 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.Core.Aot.Generator.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.Core.Aot.Tests", "tests\MaomiCoreAotTests\Maomi.Core.Aot.Tests\Maomi.Core.Aot.Tests.csproj", "{A416E4FF-EAE1-4A2C-B9C8-96FF4DD6EBD3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenScale.Tests", "tests\OpenScale.Tests\OpenScale.Tests.csproj", "{0FC14264-DE07-40C6-A9FD-4B91528DFFD7}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale.Tests", "tests\Maomi.OpenScale.Tests\Maomi.OpenScale.Tests.csproj", "{0FC14264-DE07-40C6-A9FD-4B91528DFFD7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenScale.Basic", "demo\10\OpenScale.Basic\OpenScale.Basic.csproj", "{4E6494FE-9517-4D3B-A244-B04CBF690FD6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale.Basic", "demo\10\Maomi.OpenScale.Basic\Maomi.OpenScale.Basic.csproj", "{4E6494FE-9517-4D3B-A244-B04CBF690FD6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenScale.Faces", "demo\10\OpenScale.Faces\OpenScale.Faces.csproj", "{02E8C96A-9688-428A-AA92-E0BE18231A00}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale.Faces", "demo\10\Maomi.OpenScale.Faces\Maomi.OpenScale.Faces.csproj", "{02E8C96A-9688-428A-AA92-E0BE18231A00}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenScale", "framework\OpenScale\OpenScale.csproj", "{40C3C004-6C4D-414B-83B8-33FC09935C0E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale", "framework\Maomi.OpenScale\Maomi.OpenScale.csproj", "{40C3C004-6C4D-414B-83B8-33FC09935C0E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenScale.TestHost", "tests\OpenScale.TestHost\OpenScale.TestHost.csproj", "{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale.TestHost", "tests\Maomi.OpenScale.TestHost\Maomi.OpenScale.TestHost.csproj", "{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
