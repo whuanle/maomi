@@ -1,0 +1,19 @@
+@host = http://127.0.0.1:5080
+
+# 主文档（内部接口，不含 /api/open、/api/report 路径）
+GET {{host}}/openapi/v1.json
+
+###
+
+# 能力开放机器面（自包含，仅 /api/open 路径）
+GET {{host}}/openapi/open.json
+
+###
+
+# 报表机器面（仅开发环境暴露）
+GET {{host}}/openapi/report.json
+
+###
+
+# swagger UI（仅开发环境）
+GET {{host}}/swagger

@@ -30,13 +30,13 @@ namespace Maomi.EventBus.Tests
             {
                 await eventBus.PublishAsync(new MyEvent()
                 {
-                    Name = "¹¤Á¼ÓÖÔÚ¾íÁË",
-                    Book = "Hive ÈëÃÅµ½·ÅÆú"
+                    Name = "å·¥è‰¯åˆåœ¨å·äº†",
+                    Book = "Hive å…¥é—¨åˆ°æ”¾å¼ƒ"
                 });
             }
             catch (Exception ex)
             {
-                Assert.Equal("¡Á Ğ´ÈëÓÃ»§ĞÅÏ¢µ½Êı¾İ¿âÊ§°Ü", ex.Message);
+                Assert.Equal("Ã— å†™å…¥ç”¨æˆ·ä¿¡æ¯åˆ°æ•°æ®åº“å¤±è´¥", ex.Message);
             }
 
 
@@ -53,13 +53,13 @@ namespace Maomi.EventBus.Tests
             {
                 await eventBus.PublishAsync(new MyEvent()
                 {
-                    Name = "¹¤Á¼ÓÖÔÚ¾íÁË",
-                    Book = "Hive ÈëÃÅµ½·ÅÆú"
+                    Name = "å·¥è‰¯åˆåœ¨å·äº†",
+                    Book = "Hive å…¥é—¨åˆ°æ”¾å¼ƒ"
                 });
             }
             catch (Exception ex)
             {
-                Assert.Equal("¡Á ³õÊ¼»¯ÓÃ»§Êı¾İÊ§°Ü", ex.Message);
+                Assert.Equal("Ã— åˆå§‹åŒ–ç”¨æˆ·æ•°æ®å¤±è´¥", ex.Message);
             }
 
             Assert.Equal(nameof(UserRegisterEventHandler.InsertDb), eventStats.Names[1]);
@@ -77,13 +77,13 @@ namespace Maomi.EventBus.Tests
             {
                 await eventBus.PublishAsync(new MyEvent()
                 {
-                    Name = "¹¤Á¼ÓÖÔÚ¾íÁË",
-                    Book = "Hive ÈëÃÅµ½·ÅÆú"
+                    Name = "å·¥è‰¯åˆåœ¨å·äº†",
+                    Book = "Hive å…¥é—¨åˆ°æ”¾å¼ƒ"
                 });
             }
             catch (Exception ex)
             {
-                Assert.Equal("¡Á ·¢ËÍÑéÖ¤ÓÊ¼şÊ§°Ü", ex.Message);
+                Assert.Equal("Ã— å‘é€éªŒè¯é‚®ä»¶å¤±è´¥", ex.Message);
             }
 
             Assert.Equal(nameof(UserRegisterEventHandler.InsertDb), eventStats.Names[1]);
@@ -106,11 +106,11 @@ namespace Maomi.EventBus.Tests
 
             await eventBus.PublishAsync(new CancelMyEvent()
             {
-                Name = "¹¤Á¼ÓÖÔÚ¾íÁË",
-                Book = "Hive ÈëÃÅµ½·ÅÆú"
+                Name = "å·¥è‰¯åˆåœ¨å·äº†",
+                Book = "Hive å…¥é—¨åˆ°æ”¾å¼ƒ"
             });
 
-            // È¡ÏûÖ®Ç°£¬Ö´ĞĞº¯ÊıÊıÁ¿ 4
+            // å–æ¶ˆä¹‹å‰ï¼Œæ‰§è¡Œå‡½æ•°æ•°é‡ 4
             Assert.Equal(4, eventStats.Names.Count);
             Assert.Equal(nameof(UserRegisterEventHandler.InsertDb), eventStats.Names[1]);
             Assert.Equal(nameof(UserRegisterEventHandler.SendEmail), eventStats.Names[3]);
@@ -128,11 +128,11 @@ namespace Maomi.EventBus.Tests
             }).Start();
             await eventBus.PublishAsync(new CancelMyEvent()
             {
-                Name = "¹¤Á¼ÓÖÔÚ¾íÁË",
-                Book = "Hive ÈëÃÅµ½·ÅÆú"
+                Name = "å·¥è‰¯åˆåœ¨å·äº†",
+                Book = "Hive å…¥é—¨åˆ°æ”¾å¼ƒ"
             }, source.Token);
 
-            // È¡ÏûÖ®ºó£¬Ö´ĞĞº¯ÊıÊıÁ¿ < 4
+            // å–æ¶ˆä¹‹åï¼Œæ‰§è¡Œå‡½æ•°æ•°é‡ < 4
             Assert.NotEqual(4, eventStats.Names.Count);
         }
     }

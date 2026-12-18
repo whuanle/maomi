@@ -5,7 +5,7 @@
 `Maomi.Web.Core` 为 ASP.NET Core 提供 `MaomiWebModule`、常用 API 响应模型，并集成 Maomi 模块、i18n 与 Swagger 包。支持 `net10.0`。
 
 ```bash
-dotnet add package Maomi.Web.Core --version 2.3.0
+dotnet add package Maomi.Web.Core --version 2.5.0
 ```
 
 项目依赖 `Maomi.Core`、`Maomi.I18n.AspNetCore`、`Maomi.I18n` 和 `Maomi.Swagger`。Web 项目需引用 ASP.NET Core shared framework。`MaomiWebModule` 会注册 `AddI18nAspNetCore()`、Controllers 和 `AddI18nDataAnnotation()`；不会自动启用 Swagger endpoint/UI。

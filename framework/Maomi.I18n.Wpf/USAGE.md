@@ -5,7 +5,7 @@
 `Maomi.I18n.Wpf` 将 `Maomi.I18n` 本地化器连接到 WPF 资源字典，支持切换 `CultureInfo` 并替换应用的合并字典。支持 `net8.0-windows`、`net9.0-windows`、`net10.0-windows`，项目需启用 WPF。此包依赖 `Maomi.I18n`。
 
 ```bash
-dotnet add package Maomi.I18n.Wpf --version 2.3.0
+dotnet add package Maomi.I18n.Wpf --version 2.5.0
 ```
 
 ## 初始化与资源

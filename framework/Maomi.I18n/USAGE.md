@@ -5,7 +5,7 @@
 `Maomi.I18n` 提供基于文化名称的 JSON 字符串资源、`IStringLocalizer` 适配和默认语言回退。支持 `net8.0`、`net9.0`、`net10.0`。
 
 ```bash
-dotnet add package Maomi.I18n --version 2.3.0
+dotnet add package Maomi.I18n --version 2.5.0
 ```
 
 依赖 Microsoft DI、Configuration Abstractions 和 `Microsoft.Extensions.Localization.Abstractions`。在容器中先调用 `AddI18n`，再注册资源；资源目录需由应用复制到运行输出目录。

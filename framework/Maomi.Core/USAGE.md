@@ -5,7 +5,7 @@
 `Maomi.Core` 提供模块依赖发现、模块化服务配置以及基于特性的程序集服务注册。支持 `net8.0`、`net9.0`、`net10.0`。
 
 ```bash
-dotnet add package Maomi.Core --version 2.3.0
+dotnet add package Maomi.Core --version 2.5.0
 ```
 
 包依赖 `Microsoft.Extensions.DependencyInjection` 和 `Microsoft.Extensions.Configuration.Abstractions`。应用需先准备 `IServiceCollection`；模块的 `ServiceContext` 可访问 `Services`、`Configuration` 和已识别的 `Modules`。

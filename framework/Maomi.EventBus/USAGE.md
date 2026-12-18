@@ -5,7 +5,7 @@
 `Maomi.EventBus` 提供进程内异步事件发布、按顺序执行处理器以及可选中间件。支持 `net8.0`、`net9.0`、`net10.0`。
 
 ```bash
-dotnet add package Maomi.EventBus --version 2.3.0
+dotnet add package Maomi.EventBus --version 2.5.0
 ```
 
 应用需有 Microsoft DI 与日志服务（`EventBus` 使用 `ILogger<EventBus>`）。事件需实现 `IEvent`；通常继承 `Event`，它会自动生成事件 ID 和 UTC 创建时间。

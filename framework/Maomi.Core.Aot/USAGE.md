@@ -5,7 +5,7 @@
 `Maomi.Core.Aot` 是 `Maomi.Core` 的 AOT 版本，使用 Roslyn 源生成器在**编译期**完成模块依赖分析和带 `InjectOn` 特性服务的发现，生成零反射的注册代码，适用于 NativeAOT、裁剪发布和普通发布。支持 `net8.0`、`net9.0`、`net10.0`、`net11.0`。
 
 ```bash
-dotnet add package Maomi.Core.Aot --version 2.3.0
+dotnet add package Maomi.Core.Aot --version 2.5.0
 ```
 
 包依赖 `Microsoft.Extensions.DependencyInjection` 和 `Microsoft.Extensions.Configuration.Abstractions`，并自带源生成器（引用包时自动生效，无需额外配置）。应用需自备 `IServiceCollection`。

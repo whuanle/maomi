@@ -1,7 +1,5 @@
-using FreeRedis;
 using Maomi.I18n;
 using Microsoft.Extensions.Localization;
-
 
 public class Program
 {
@@ -16,14 +14,13 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
 
-        RedisClient cli = new RedisClient("127.0.0.1:6379,defaultDatabase=0");
-        builder.Services.AddI18n(defaultLanguage: "zh-CN");
-        builder.Services.AddI18nResource(option =>
+        // 注：Maomi.I18n 已移除 Redis 资源提供器，当前版本使用 JSON 目录资源。
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddI18nAspNetCore();
+        builder.Services.AddI18nResource(factory =>
         {
-            option.AddRedis(cli, "language", TimeSpan.FromMinutes(100), 10);
-            option.ParseDirectory<Program>("i18n");
+            factory.AddJsonDirectory(Path.Combine(AppContext.BaseDirectory, "i18n"));
         });
-
 
         var app = builder.Build();
 
