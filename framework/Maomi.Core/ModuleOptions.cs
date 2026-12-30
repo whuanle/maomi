@@ -28,4 +28,22 @@ public class ModuleOptions
     /// 自定义要注册的程序集.
     /// </summary>
     public ICollection<Assembly> CustomAssembies { get; private set; } = new List<Assembly>();
+
+    /// <summary>
+    /// 按配置顺序添加的入口模块依赖.
+    /// </summary>
+    internal List<Type>? AdditionalModules { get; private set; }
+
+    /// <summary>
+    /// 在入口模块的特性依赖之后追加模块。同一模块及其依赖只初始化一次.
+    /// </summary>
+    /// <typeparam name="TModule">要加载的模块.</typeparam>
+    /// <returns>当前配置，可继续添加模块.</returns>
+    public ModuleOptions AddModule<TModule>()
+        where TModule : IModule
+    {
+        AdditionalModules ??= new List<Type>();
+        AdditionalModules.Add(typeof(TModule));
+        return this;
+    }
 }

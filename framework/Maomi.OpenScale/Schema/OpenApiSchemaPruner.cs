@@ -6,6 +6,7 @@
 
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using NJsonSchema;
 using NSwag;
 
@@ -16,6 +17,8 @@ namespace Maomi.OpenScale.Schema;
 /// </summary>
 public static class OpenApiSchemaPruner
 {
+    private static readonly ConditionalWeakTable<Type, PropertyInfo[]> ChildProperties = new();
+
     /// <summary>
     /// 裁剪文档 components.schemas 至仅保留本文档操作可达的定义.
     /// NSwag 按全部控制器生成 schema 注册表，路径级处理器（Include/Exclude 前缀过滤）不会回收被剔除操作引用的定义，
@@ -31,7 +34,7 @@ public static class OpenApiSchemaPruner
         }
 
         // 定义实例（含 components 包装实例）→ 逻辑名，用于把 $ref 解析回 components 键
-        var nameByDefinition = new Dictionary<JsonSchema, string>(ReferenceEqualityComparer.Instance);
+        var nameByDefinition = new Dictionary<JsonSchema, string>(components.Count, ReferenceEqualityComparer.Instance);
         foreach (var pair in components)
         {
             nameByDefinition.TryAdd(pair.Value, pair.Key);
@@ -148,14 +151,15 @@ public static class OpenApiSchemaPruner
     /// <param name="graphSeen">已访问对象集合，防止环.</param>
     private static void EnqueueChildNodes(object node, Queue<JsonSchema> pending, HashSet<object> graphSeen)
     {
-        var properties = node.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        // 只缓存属性元数据。字符串和值类型在遍历入口就会被排除，无需反射取值或装箱。
+        var properties = ChildProperties.GetValue(node.GetType(), static type =>
+            type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(property => property.CanRead && property.Name != "ExtensionData" && property.Name != "Parent"
+                    && property.PropertyType != typeof(string) && !property.PropertyType.IsValueType
+                    && property.GetIndexParameters().Length == 0)
+                .ToArray());
         foreach (var property in properties)
         {
-            if (property.GetIndexParameters().Length > 0 || property.Name == "ExtensionData" || property.Name == "Parent")
-            {
-                continue;
-            }
-
             object? value;
             try
             {
@@ -183,9 +187,20 @@ public static class OpenApiSchemaPruner
             pending.Enqueue(property);
         }
 
-        pending.Enqueue(schema.Item);
-        pending.Enqueue(schema.AdditionalPropertiesSchema);
-        pending.Enqueue(schema.Not);
+        if (schema.Item is { } item)
+        {
+            pending.Enqueue(item);
+        }
+
+        if (schema.AdditionalPropertiesSchema is { } additionalProperties)
+        {
+            pending.Enqueue(additionalProperties);
+        }
+
+        if (schema.Not is { } notSchema)
+        {
+            pending.Enqueue(notSchema);
+        }
 
         foreach (var child in schema.AllOf)
         {

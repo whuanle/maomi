@@ -19,7 +19,6 @@ using Microsoft.Extensions.Localization;
 using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddHttpContextAccessor();
 builder.Services.AddI18nAspNetCore(defaultLanguage: "zh-CN");
 builder.Services.AddI18nResource(f =>
     f.AddJsonDirectory<Program>(Path.Combine(AppContext.BaseDirectory, "i18n")));
@@ -52,10 +51,22 @@ public sealed class CreateRequest
 
 确保资源中存在 `NameRequired` 键，且资源的泛型 marker 与模型位于同一应用程序集，才能按模型类型找到该资源。
 
+## 工厂和请求作用域
+
+`IStringLocalizerFactory` 保持单例。MVC 可以复用工厂创建的本地化器，每次翻译或枚举资源时，它都会从当前请求的 `RequestServices` 解析 `IStringLocalizer<T>` 或 `IStringLocalizer`。同一请求内，模型验证和控制器直接注入的本地化器共用相应的作用域服务。ASP.NET Core 在请求结束时负责释放资源。
+
+没有 HTTP 请求时，Web 工厂使用默认语言，每次查询或枚举使用独立的临时作用域，并在结束时同步释放。后台任务若需要跨多次查询复用服务，或使用仅支持 `IAsyncDisposable` 的资源，请在任务自己的异步作用域内直接解析本地化器。
+
+```csharp
+await using var scope = scopeFactory.CreateAsyncScope();
+var localizer = scope.ServiceProvider.GetRequiredService<IStringLocalizer<CreateRequest>>();
+var message = localizer["NameRequired"].Value;
+```
+
 ## 顺序与常见问题
 
 - `AddI18nAspNetCore` 先于 `AddI18nResource` 调用；在构建 host / 首次解析 `RequestLocalizationOptions` 前完成资源注册，让 supported cultures 包含所有语言。
-- 必须在服务集合中注册 `IHttpContextAccessor`，以便 `HttpI18nContext` 读取请求文化；没有 HTTP 请求时使用默认文化。
+- `AddI18nAspNetCore` 自动注册 `IHttpContextAccessor`，保留应用已有的注册。
 - `UseI18n()` 不会自动注册资源，也不取代 `UseRouting()`、`MapControllers()`。
 - 默认选择器的 query/cookie/header 优先于路由选择器；若它们已选出文化，路由 `c` / `uic` 不会覆盖。
 - 路由文化键固定为 `c` / `uic`；任意路由段名不会被识别。不要等到所有 DI 注册完成后才添加 JSON 资源。

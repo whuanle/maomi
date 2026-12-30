@@ -54,10 +54,10 @@ public class I18nStringLocalizer : IStringLocalizer
     }
 
     /// <inheritdoc/>
-    public LocalizedString this[string name] => Find(name);
+    public LocalizedString this[string name] => Find(name, format: false, Array.Empty<object>());
 
     /// <inheritdoc/>
-    public LocalizedString this[string name, params object[] arguments] => Find(name, arguments);
+    public LocalizedString this[string name, params object[] arguments] => Find(name, format: true, arguments);
 
     /// <inheritdoc/>
     public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
@@ -79,55 +79,15 @@ public class I18nStringLocalizer : IStringLocalizer
         }
     }
 
-    private LocalizedString Find(string name)
+    private LocalizedString Find(string name, bool format, object[] arguments)
     {
-        // 先查找静态实例
-        var result = I18NStringLocalizerHelper.Find(_resourceFactory.Resources, _context.Culture.Name, name);
-        if (!result.ResourceNotFound)
-        {
-            return result;
-        }
-
-        // 从容器中使用提供器查找
-        result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _context.Culture.Name, name);
-
-        if (!result.ResourceNotFound)
-        {
-            return result;
-        }
-
-        // 降级使用默认语言
-        if (result.ResourceNotFound == true && _localizationOptions.DefaultLanguage != _context.Culture.Name)
-        {
-            return result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _localizationOptions.DefaultLanguage, name);
-        }
-
-        return result;
-    }
-
-    private LocalizedString Find(string name, params object[] arguments)
-    {
-        // 先查找静态实例
-        var result = I18NStringLocalizerHelper.Find(_resourceFactory.Resources, _context.Culture.Name, name, arguments);
-        if (!result.ResourceNotFound)
-        {
-            return result;
-        }
-
-        // 从容器中使用提供器查找
-        result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _context.Culture.Name, name);
-
-        if (!result.ResourceNotFound)
-        {
-            return result;
-        }
-
-        // 降级使用默认语言
-        if (result.ResourceNotFound == true && _localizationOptions.DefaultLanguage != _context.Culture.Name)
-        {
-            return result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _localizationOptions.DefaultLanguage, name, arguments);
-        }
-
-        return result;
+        return I18NStringLocalizerHelper.Find(
+            _resourceFactory.Resources,
+            _iocLocalizerResources,
+            _context.Culture.Name,
+            _localizationOptions.DefaultLanguage,
+            name,
+            format,
+            arguments);
     }
 }

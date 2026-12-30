@@ -31,7 +31,7 @@ public static class I18nExtensions
 
         // 注入 i18n 服务
         services.AddSingleton<I18nResourceFactory>(s => resourceFactory);
-        services.AddSingleton<IStringLocalizerFactory, I18nStringLocalizerFactory>();
+        services.AddScoped<IStringLocalizerFactory>(sp => new I18nStringLocalizerFactory(sp));
         services.AddScoped<IStringLocalizer, I18nStringLocalizer>();
         services.TryAddEnumerable(new ServiceDescriptor(typeof(IStringLocalizer<>), typeof(I18nStringLocalizer<>), ServiceLifetime.Scoped));
     }

@@ -16,8 +16,6 @@ namespace Maomi.I18n;
 /// <typeparam name="TResource">类型.</typeparam>
 public class DictionaryResource<TResource> : DictionaryResource, I18nResource<TResource>
 {
-    private readonly Assembly _assembly;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="DictionaryResource{TResource}"/> class.
     /// </summary>
@@ -27,28 +25,32 @@ public class DictionaryResource<TResource> : DictionaryResource, I18nResource<TR
     public DictionaryResource(CultureInfo cultureInfo, IReadOnlyDictionary<string, object> kvs, Assembly assembly)
         : base(cultureInfo, kvs)
     {
-        _assembly = assembly;
+        IsBuiltIn = GetType() == typeof(DictionaryResource<TResource>);
+        AssemblyMismatch = typeof(TResource).Assembly != assembly;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DictionaryResource{TResource}"/> class from JSON entries.
+    /// </summary>
+    /// <param name="cultureInfo">资源语言.</param>
+    /// <param name="entries">按文件顺序暂存的条目.</param>
+    /// <param name="assembly">资源所属程序集.</param>
+    internal DictionaryResource(CultureInfo cultureInfo, JsonResourceBuffer entries, Assembly assembly)
+        : base(cultureInfo, entries)
+    {
+        IsBuiltIn = GetType() == typeof(DictionaryResource<TResource>);
+        AssemblyMismatch = typeof(TResource).Assembly != assembly;
     }
 
     /// <inheritdoc/>
     public override LocalizedString Get(string culture, string name)
     {
-        if (typeof(TResource).Assembly != _assembly)
-        {
-            return new LocalizedString(name, name, resourceNotFound: true);
-        }
-
         return base.Get(culture, name);
     }
 
     /// <inheritdoc/>
     public override LocalizedString Get(string culture, string name, params object[] arguments)
     {
-        if (typeof(TResource).Assembly != _assembly)
-        {
-            return new LocalizedString(name, name, resourceNotFound: true);
-        }
-
         return base.Get(culture, name, arguments);
     }
 }

@@ -17,6 +17,7 @@ public class ModuleBuilderParamters
     private readonly ModuleNode _rootModuleNode;
     private readonly HashSet<Type> _moduleTypes = new();
     private readonly HashSet<Type> _customModuleTypes = new();
+    private readonly Dictionary<Assembly, Type[]>? _discoveredTypes;
 
     /// <summary>
     /// 初始化配置.
@@ -45,26 +46,31 @@ public class ModuleBuilderParamters
     /// <param name="rootModuleType"></param>
     public ModuleBuilderParamters(ModuleOptions options, Type rootModuleType)
     {
+        ArgumentNullException.ThrowIfNull(options);
         _options = options;
         _rootModuleNode = new ModuleNode(rootModuleType);
 
         // 构建模块依赖树
         BuildModuleTree(_moduleTypes, _rootModuleNode);
 
-        // 导入自定义模块
-        ImportModulesFromAssemblies(_customModuleTypes, _options.CustomAssembies);
-
-        foreach (var module in _moduleTypes)
+        // 显式选入的模块与特性依赖共用模块树，无需扫描程序集来查找入口。
+        if (options.AdditionalModules != null)
         {
-            if (_moduleTypes.Contains(module))
+            foreach (var moduleType in options.AdditionalModules)
             {
-                _customModuleTypes.Remove(module);
+                if (!_moduleTypes.Contains(moduleType))
+                {
+                    AddDependency(_moduleTypes, _rootModuleNode, moduleType);
+                }
             }
         }
 
-        foreach (var module in _customModuleTypes)
+        if (options.CustomAssembies.Count > 0)
         {
-            _moduleTypes.Add(module);
+            _discoveredTypes = new Dictionary<Assembly, Type[]>();
+            ImportModulesFromAssemblies(_customModuleTypes, options.CustomAssembies, _discoveredTypes);
+            _customModuleTypes.ExceptWith(_moduleTypes);
+            _moduleTypes.UnionWith(_customModuleTypes);
         }
     }
 
@@ -75,26 +81,7 @@ public class ModuleBuilderParamters
     /// <param name="assemblies"></param>
     public static void ImportModulesFromAssemblies(HashSet<Type> moduleTypes, IEnumerable<Assembly> assemblies)
     {
-        foreach (var assembly in assemblies)
-        {
-            if (moduleTypes.Any(x => x.Assembly == assembly))
-            {
-                continue;
-            }
-
-            var moduleType = FindModuleFromModule(assembly);
-            if (moduleType == null)
-            {
-                continue;
-            }
-
-            if (moduleTypes.Any(x => x == moduleType))
-            {
-                continue;
-            }
-
-            moduleTypes.Add(moduleType);
-        }
+        ImportModulesFromAssemblies(moduleTypes, assemblies, null);
     }
 
     /// <summary>
@@ -104,31 +91,14 @@ public class ModuleBuilderParamters
     /// <param name="parentModuleNode">父节点.</param>
     public static void BuildModuleTree(HashSet<Type> moduleTypes, ModuleNode parentModuleNode)
     {
-        if (moduleTypes.Contains(parentModuleNode.ModuleType))
+        if (!moduleTypes.Add(parentModuleNode.ModuleType))
         {
             return;
         }
 
-        moduleTypes.Add(parentModuleNode.ModuleType);
-
-        var moduleDependences = parentModuleNode.ModuleType.GetCustomAttributes(false)
-            .Where(x => x.GetType().IsSubclassOf(typeof(InjectModuleAttribute)))
-            .OfType<InjectModuleAttribute>();
-
-        foreach (var module in moduleDependences)
+        foreach (var module in parentModuleNode.ModuleType.GetCustomAttributes<InjectModuleAttribute>(inherit: false))
         {
-            ModuleNode moduleNode = new ModuleNode(module.ModuleType, parentModuleNode);
-            parentModuleNode.Childs.Add(moduleNode);
-
-            // 循环依赖检测
-            // 检查当前模块(parentTree)依赖的模块(childTree)是否在之前出现过，如果是，则说明是循环依赖
-            var isLoop = parentModuleNode.ContainsTree(moduleNode);
-            if (isLoop)
-            {
-                throw new InvalidOperationException($"Loop dependent reference or duplicate reference detected.{module.ModuleType.Name} -> {parentModuleNode.ModuleType.Name} -> {module.ModuleType.Name}.");
-            }
-
-            BuildModuleTree(moduleTypes, moduleNode);
+            AddDependency(moduleTypes, parentModuleNode, module.ModuleType);
         }
     }
 
@@ -139,19 +109,91 @@ public class ModuleBuilderParamters
     /// <returns>模块类<see cref="IModule"/>.</returns>
     public static Type? FindModuleFromModule(Assembly assembly)
     {
-        foreach (var type in assembly.GetTypes())
+        return FindModule(assembly.GetTypes());
+    }
+
+    /// <summary>服务扫描复用本次发现模块时读取的类型列表.</summary>
+    /// <param name="assembly">待扫描的程序集.</param>
+    /// <returns>程序集的类型列表.</returns>
+    internal Type[] GetTypesForScan(Assembly assembly)
+    {
+        return _discoveredTypes != null && _discoveredTypes.TryGetValue(assembly, out var types)
+            ? types
+            : assembly.GetTypes();
+    }
+
+    private static void ImportModulesFromAssemblies(
+        HashSet<Type> moduleTypes,
+        IEnumerable<Assembly> assemblies,
+        Dictionary<Assembly, Type[]>? discoveredTypes)
+    {
+        var visited = new HashSet<Assembly>();
+        foreach (var moduleType in moduleTypes)
+        {
+            visited.Add(moduleType.Assembly);
+        }
+
+        foreach (var assembly in assemblies)
+        {
+            if (!visited.Add(assembly))
+            {
+                continue;
+            }
+
+            var types = assembly.GetTypes();
+            var moduleType = FindModule(types);
+            if (moduleType == null)
+            {
+                continue;
+            }
+
+            moduleTypes.Add(moduleType);
+
+            // 动态程序集在模块配置期间仍可能生成新类型。
+            if (discoveredTypes != null && !assembly.IsDynamic)
+            {
+                discoveredTypes.Add(assembly, types);
+            }
+        }
+    }
+
+    private static void AddDependency(HashSet<Type> moduleTypes, ModuleNode parentModuleNode, Type dependency)
+    {
+        if (dependency == null || !dependency.IsClass || dependency.IsAbstract
+            || dependency.ContainsGenericParameters || !typeof(IModule).IsAssignableFrom(dependency))
+        {
+            throw new InvalidOperationException(
+                $"Module '{parentModuleNode.ModuleType}' declares invalid dependency '{dependency?.ToString() ?? "null"}'. " +
+                $"A module must be a non-abstract class implementing {nameof(IModule)} with no unbound generic parameters.");
+        }
+
+        var moduleNode = new ModuleNode(dependency, parentModuleNode);
+        if (parentModuleNode.ContainsTree(moduleNode))
+        {
+            throw new InvalidOperationException($"Loop dependent reference or duplicate reference detected.{dependency.Name} -> {parentModuleNode.ModuleType.Name} -> {dependency.Name}.");
+        }
+
+        if (parentModuleNode.Childs.Add(moduleNode))
+        {
+            BuildModuleTree(moduleTypes, moduleNode);
+        }
+    }
+
+    private static Type? FindModule(Type[] types)
+    {
+        foreach (var type in types)
         {
             if (!type.IsClass || type.IsAbstract)
             {
                 continue;
             }
 
-            if (type.GetInterface(nameof(IModule)) != null)
+            if (typeof(IModule).IsAssignableFrom(type))
             {
                 return type;
             }
         }
 
-        return default!;
+        return null;
     }
 }

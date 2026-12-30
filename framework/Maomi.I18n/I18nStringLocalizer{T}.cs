@@ -6,6 +6,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using System.Globalization;
 
 namespace Maomi.I18n;
 
@@ -15,12 +16,15 @@ namespace Maomi.I18n;
 /// <typeparam name="T">类型.</typeparam>
 public class I18nStringLocalizer<T> : IStringLocalizer<T>
 {
+    private const int LanguageIndexThreshold = 32;
+
     private readonly IServiceProvider _serviceProvider;
     private readonly I18nContext _context;
     private readonly LocalizationOptions _localizationOptions;
     private readonly I18nResourceFactory _resourceFactory;
     private readonly Lazy<IReadOnlyList<I18nResource>> _iocLocalizerResources;
-    private readonly Lazy<IReadOnlyList<I18nResource>> _staticLocalizerResources;
+    private readonly Lazy<List<I18nResource>> _staticLocalizerResources;
+    private LanguageIndex? _languageIndex;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="I18nStringLocalizer{T}"/> class.
@@ -58,7 +62,7 @@ public class I18nStringLocalizer<T> : IStringLocalizer<T>
             return resources;
         });
 
-        _staticLocalizerResources = new Lazy<IReadOnlyList<I18nResource>>(() =>
+        _staticLocalizerResources = new Lazy<List<I18nResource>>(() =>
         {
             List<I18nResource> resources = new();
             foreach (var resource in _resourceFactory.Resources)
@@ -76,10 +80,10 @@ public class I18nStringLocalizer<T> : IStringLocalizer<T>
     }
 
     /// <inheritdoc/>
-    public LocalizedString this[string name] => Find(name);
+    public LocalizedString this[string name] => Find(name, format: false, Array.Empty<object>());
 
     /// <inheritdoc/>
-    public LocalizedString this[string name, params object[] arguments] => Find(name, arguments);
+    public LocalizedString this[string name, params object[] arguments] => Find(name, format: true, arguments);
 
     /// <inheritdoc/>
     public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
@@ -107,56 +111,83 @@ public class I18nStringLocalizer<T> : IStringLocalizer<T>
         }
     }
 
-    private LocalizedString Find(string name)
+    private static LanguageIndex CreateLanguageIndex(List<I18nResource> resources, string language)
     {
-        // 先查找静态实例
-        var result = I18NStringLocalizerHelper.Find(_staticLocalizerResources.Value, _context.Culture.Name, name);
-        if (!result.ResourceNotFound)
+        string? firstLanguage = null;
+        var multipleLanguages = false;
+        var count = 0;
+        foreach (var resource in resources)
         {
-            return result;
+            // 自定义资源或 CultureInfo 派生类可能动态改变支持的语言。
+            if (resource is not DictionaryResource { IsBuiltIn: true } dictionary
+                || dictionary.SupportedCulture?.GetType() != typeof(CultureInfo))
+            {
+                return LanguageIndex.Disabled;
+            }
+
+            var name = dictionary.SupportedCulture.Name;
+            firstLanguage ??= name;
+            multipleLanguages |= name != firstLanguage;
+            if (name == language)
+            {
+                count++;
+            }
         }
 
-        // 从容器中使用提供器查找
-        result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _context.Culture.Name, name);
-
-        if (!result.ResourceNotFound)
+        if (!multipleLanguages)
         {
-            return result;
+            return LanguageIndex.Disabled;
         }
 
-        // 降级使用默认语言
-        if (result.ResourceNotFound == true && _localizationOptions.DefaultLanguage != _context.Culture.Name)
+        var matches = new List<I18nResource>(count);
+        foreach (DictionaryResource resource in resources)
         {
-            return result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _localizationOptions.DefaultLanguage, name);
+            if (resource.SupportedCulture.Name == language)
+            {
+                matches.Add(resource);
+            }
         }
 
-        return result;
+        return new LanguageIndex(language, matches);
     }
 
-    private LocalizedString Find(string name, params object[] arguments)
+    private LocalizedString Find(string name, bool format, object[] arguments)
     {
-        // 先查找静态实例
-        var result = I18NStringLocalizerHelper.Find(_staticLocalizerResources.Value, _context.Culture.Name, name, arguments);
-        if (!result.ResourceNotFound)
+        var resources = _staticLocalizerResources.Value;
+        var language = _context.Culture.Name;
+        if (resources.Count >= LanguageIndexThreshold)
         {
-            return result;
+            var index = Volatile.Read(ref _languageIndex);
+            if (index == null)
+            {
+                // 并发首次查询可能使用不同语言，语言与资源列表必须一起发布。
+                var candidate = CreateLanguageIndex(resources, language);
+                index = Interlocked.CompareExchange(ref _languageIndex, candidate, null) ?? candidate;
+            }
+
+            // 每个实例只索引一种语言，切换语言后仍能查询原始列表。
+            if (index.Language == language)
+            {
+                resources = index.Resources;
+            }
         }
 
-        // 从容器中使用提供器查找
-        result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _context.Culture.Name, name, arguments);
+        return I18NStringLocalizerHelper.Find(
+            resources,
+            _iocLocalizerResources,
+            language,
+            _localizationOptions.DefaultLanguage,
+            name,
+            format,
+            arguments);
+    }
 
-        if (!result.ResourceNotFound)
-        {
-            return result;
-        }
+    private sealed class LanguageIndex(string? language, List<I18nResource> resources)
+    {
+        public static readonly LanguageIndex Disabled = new(null, new List<I18nResource>());
 
-        // 降级使用默认语言
-        if (result.ResourceNotFound == true && _localizationOptions.DefaultLanguage != _context.Culture.Name)
-        {
-            return result = I18NStringLocalizerHelper.Find(_iocLocalizerResources.Value, _localizationOptions.DefaultLanguage, name, arguments);
-        }
+        public string? Language { get; } = language;
 
-        // 所有的资源都查找不到时，使用默认值
-        return new LocalizedString(name, string.Format(name, arguments), resourceNotFound: true);
+        public List<I18nResource> Resources { get; } = resources;
     }
 }

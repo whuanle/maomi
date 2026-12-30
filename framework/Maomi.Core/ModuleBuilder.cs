@@ -17,7 +17,8 @@ namespace Maomi;
 /// <summary>
 /// 模块构建服务.
 /// </summary>
-public partial class ModuleBuilder
+/// <remarks>直接创建构建器时，请在完成模块构建和扫描后释放它，以释放临时容器及其创建的服务.</remarks>
+public partial class ModuleBuilder : IDisposable
 {
     protected readonly ModuleBuilderParamters _modulerParamters;
     protected readonly IServiceCollection _services;
@@ -36,6 +37,8 @@ public partial class ModuleBuilder
     // ModuleCore 模块类实例
     protected readonly HashSet<ModuleCore> _moduleCoreInstances = new();
 
+    private bool _disposed;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="ModuleBuilder"/> class.
     /// </summary>
@@ -51,18 +54,27 @@ public partial class ModuleBuilder
             _services.AddSingleton(module);
         }
 
-        // 初始化配置
-        _serviceProvider = _services.BuildServiceProvider();
-        _serviceContext = new DefaultServiceContext(_services, _serviceProvider.GetService<IConfiguration>()!);
-
-        // 将程序集模块添加到上下文中
-        foreach (var moduleType in _modulerParamters.ModuleTypes)
+        var provider = _services.BuildServiceProvider();
+        _serviceProvider = provider;
+        try
         {
-            _serviceContext.AddModule(new ModuleRecord
+            _serviceContext = new DefaultServiceContext(_services, provider.GetService<IConfiguration>()!);
+
+            // 将程序集模块添加到上下文中
+            foreach (var moduleType in _modulerParamters.ModuleTypes)
             {
-                Type = moduleType,
-                Assembly = moduleType.Assembly
-            });
+                _serviceContext.AddModule(new ModuleRecord
+                {
+                    Type = moduleType,
+                    Assembly = moduleType.Assembly
+                });
+            }
+        }
+        catch
+        {
+            // 构造失败时，调用方尚未取得构建器，无法通过 using 释放容器。
+            provider.Dispose();
+            throw;
         }
     }
 
@@ -82,12 +94,13 @@ public partial class ModuleBuilder
     /// </summary>
     public virtual void Build()
     {
-        var moduleTypes = _modulerParamters.ModuleTypes;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         var customModuleTypes = _modulerParamters.CustomModuleTypes;
         var rootModuleNode = _modulerParamters.RootModuleNode;
 
         // 开始初始化模块依赖树
-        InstantiationModuleTree(_modulerParamters.RootModuleNode);
+        InstantiationModuleTree(rootModuleNode);
 
         // 首先实例化程序集中的模块类
         foreach (var moduleType in customModuleTypes)
@@ -101,9 +114,12 @@ public partial class ModuleBuilder
             _initializedModules.Add(moduleType);
         }
 
-        foreach (var moduleCore in _moduleInstances.OfType<ModuleCore>().ToHashSet())
+        foreach (var module in _moduleInstances)
         {
-            _moduleCoreInstances.Add(moduleCore);
+            if (module is ModuleCore moduleCore)
+            {
+                _moduleCoreInstances.Add(moduleCore);
+            }
         }
 
         // 扫描模块树中的程序集
@@ -119,6 +135,26 @@ public partial class ModuleBuilder
 
             ScanServiceFromAssembly(moduleType.Assembly);
             _initializedAssemblys.Add(moduleType.Assembly);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// 释放模块初始化使用的临时容器.
+    /// </summary>
+    /// <param name="disposing">是否释放托管资源.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing && !_disposed)
+        {
+            _disposed = true;
+            ((IDisposable)_serviceProvider).Dispose();
         }
     }
 
@@ -182,8 +218,13 @@ public partial class ModuleBuilder
     protected virtual void ScanServiceFromAssembly(Assembly assembly)
     {
         // 只扫描可实例化的类，不扫描静态类、接口、抽象类、嵌套类、非公开类等
-        foreach (var currentType in assembly.GetTypes().Where(x => x.IsClass && !x.IsAbstract && !x.IsNestedPublic))
+        foreach (var currentType in _modulerParamters.GetTypesForScan(assembly))
         {
+            if (!currentType.IsClass || currentType.IsAbstract || currentType.IsNestedPublic)
+            {
+                continue;
+            }
+
             foreach (var filter in _moduleCoreInstances)
             {
                 filter.TypeFilter(_serviceContext, currentType);
@@ -194,20 +235,25 @@ public partial class ModuleBuilder
                 continue;
             }
 
-            var inject = currentType.GetCustomAttributes().OfType<InjectOnAttribute>().FirstOrDefault();
-            if (inject == null)
+            // 只实例化注入特性，多个派生特性并存时仍取第一个。
+            var attributes = currentType.GetCustomAttributes(typeof(InjectOnAttribute), inherit: true);
+            if (attributes.Length == 0)
             {
                 continue;
             }
 
-            // 将自身注册到容器中
-            bool hasInterface = false;
-            bool hasBaseClass = false;
+            var inject = (InjectOnAttribute)attributes[0];
 
-            // 不注册任何服务
-            if (inject.Scheme == InjectScheme.None)
+            // 显式列表只注册指定类型，Own 可以额外追加自身。
+            if (inject.Scheme == InjectScheme.Some)
             {
-                if (inject.Own)
+                var serviceTypes = inject.ServiceTypes ?? Array.Empty<Type>();
+                foreach (var serviceType in serviceTypes)
+                {
+                    RegisterService(inject, serviceType, currentType);
+                }
+
+                if (inject.Own && !serviceTypes.Contains(currentType))
                 {
                     RegisterService(inject, currentType, currentType);
                 }
@@ -215,56 +261,32 @@ public partial class ModuleBuilder
                 continue;
             }
 
-            // 注册接口
-            if (inject.Scheme == InjectScheme.OnlyInterfaces || inject.Scheme == InjectScheme.Any)
+            bool hasCandidate = false;
+            var filteredTypes = _modulerParamters.Options.FilterServiceTypes;
+            if (inject.Scheme is InjectScheme.OnlyInterfaces or InjectScheme.Any)
             {
-                var interfaces = currentType.GetInterfaces().Where(x => !_modulerParamters.Options.FilterServiceTypes.Contains(x)).ToList();
-
-                if (interfaces.Count == 0)
+                foreach (var interfaceType in currentType.GetInterfaces())
                 {
-                    hasInterface = false;
-                }
-                else
-                {
-                    foreach (var interfaceType in interfaces)
+                    if (!filteredTypes.Contains(interfaceType))
                     {
                         RegisterService(inject, interfaceType, currentType);
+                        hasCandidate = true;
                     }
                 }
             }
 
-            // 注册父类
-            if (inject.Scheme == InjectScheme.OnlyBaseClass || inject.Scheme == InjectScheme.Any)
+            if (inject.Scheme is InjectScheme.OnlyBaseClass or InjectScheme.Any)
             {
                 var baseType = currentType.BaseType;
-                if (baseType == typeof(object) || baseType == null || _modulerParamters.Options.FilterServiceTypes.Contains(baseType))
-                {
-                    hasBaseClass = false;
-                }
-                else
+                if (baseType != null && baseType != typeof(object) && !filteredTypes.Contains(baseType))
                 {
                     RegisterService(inject, baseType, currentType);
+                    hasCandidate = true;
                 }
             }
 
-            // 自定义注册时，其它规则失效
-            if (inject.Scheme == InjectScheme.Some)
-            {
-                if (inject.ServiceTypes == null)
-                {
-                    continue;
-                }
-
-                foreach (var interfaceType in inject.ServiceTypes)
-                {
-                    RegisterService(inject, interfaceType, currentType);
-                }
-
-                continue;
-            }
-
-            // 当没有找到任何父类或者可用接口时，将自身注册到容器中
-            if (inject.Own || (!hasBaseClass && !hasInterface))
+            // 自动注册没有可用候选时保留自身兜底，None 仅在 Own 为 true 时注册自身。
+            if (inject.Own || (inject.Scheme != InjectScheme.None && !hasCandidate))
             {
                 RegisterService(inject, currentType, currentType);
             }

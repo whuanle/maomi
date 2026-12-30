@@ -5,6 +5,9 @@
 // </copyright>
 
 using System.Text.Json;
+using Maomi.OpenScale.Schema;
+using NJsonSchema;
+using NSwag;
 using Xunit;
 
 namespace Maomi.OpenScale.Tests;
@@ -16,6 +19,36 @@ public class OpenScaleDocumentTests : IClassFixture<TestApplicationFactory>
     public OpenScaleDocumentTests(TestApplicationFactory factory)
     {
         _factory = factory;
+    }
+
+    /// <summary>裁剪保留嵌套引用，后续调用应读取当前文档中的引用.</summary>
+    [Fact]
+    public void PruningReadsCurrentReferencesAndKeepsNestedSchemas()
+    {
+        var document = new OpenApiDocument();
+        var parent = new JsonSchema();
+        var child = new JsonSchema();
+        parent.Properties["items"] = new JsonSchemaProperty
+        {
+            Type = JsonObjectType.Array,
+            Item = new JsonSchema { Reference = child }
+        };
+        document.Components.Schemas["Parent"] = parent;
+        document.Components.Schemas["Child"] = child;
+        document.Components.Schemas["Unused"] = new JsonSchema();
+        var media = new OpenApiMediaType { Schema = new JsonSchema { OneOf = { new JsonSchema { Reference = parent } } } };
+        var operation = new OpenApiOperation();
+        operation.Responses["200"] = new OpenApiResponse { Content = { ["application/json"] = media } };
+        document.Paths["/items"] = new OpenApiPathItem { ["get"] = operation };
+
+        OpenApiSchemaPruner.Prune(document);
+        Assert.Same(parent, document.Components.Schemas["Parent"]);
+        Assert.Same(child, document.Components.Schemas["Child"]);
+        Assert.False(document.Components.Schemas.ContainsKey("Unused"));
+
+        media.Schema = new JsonSchema { Reference = child };
+        OpenApiSchemaPruner.Prune(document);
+        Assert.Same(child, Assert.Single(document.Components.Schemas).Value);
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public class 同一个程序集多个模块
             .AddInMemoryCollection(new Dictionary<string, string?>()).Build();
         services.AddScoped<IConfiguration>(s => congiguration);
 
-        var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(new ModuleOptions { }, typeof(ModuleA)));
+        using var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(new ModuleOptions { }, typeof(ModuleA)));
         moduleBuilder.Build();
 
         var ioc = moduleBuilder.ServiceProvider;
@@ -47,7 +47,7 @@ public class 同一个程序集多个模块
             .AddInMemoryCollection(new Dictionary<string, string?>()).Build();
         services.AddScoped<IConfiguration>(s => congiguration);
 
-        var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(new ModuleOptions { }, typeof(ModuleC)));
+        using var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(new ModuleOptions { }, typeof(ModuleC)));
         moduleBuilder.Build();
 
         var ioc = moduleBuilder.ServiceProvider;
@@ -69,6 +69,17 @@ public class 同一个程序集多个模块
         Assert.True(moduleC.FilterCount > 2);
     }
 
+    /// <summary>泛型入口按照配置导入外部程序集的模块.</summary>
+    [Fact]
+    public void GenericAddModuleImportsCustomAssembly()
+    {
+        var services = new ServiceCollection();
+        services.AddModule<ModuleA>(options => options.CustomAssembies.Add(typeof(ModuleAssembly.ModuleDll).Assembly));
+
+        using var provider = services.BuildServiceProvider();
+        Assert.NotNull(provider.GetRequiredService<ModuleAssembly.ModuleDll>());
+    }
+
     [Fact]
     public void Import_Dll()
     {
@@ -80,7 +91,7 @@ public class 同一个程序集多个模块
         var moduleOptions = new ModuleOptions();
         moduleOptions.CustomAssembies.Add(typeof(ModuleAssembly.ModuleDll).Assembly);
 
-        var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(moduleOptions, typeof(ModuleC)));
+        using var moduleBuilder = new ModuleBuilder_TotalCount(services, new ModuleBuilderParamters(moduleOptions, typeof(ModuleC)));
         moduleBuilder.Build();
 
         var ioc = moduleBuilder.ServiceProvider;

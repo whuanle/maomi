@@ -5,6 +5,7 @@
 // </copyright>
 
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 
 namespace Maomi.Core.Aot.Generators;
@@ -18,6 +19,9 @@ internal sealed class MaomiSymbols
     public const string InjectOnAttributeName = "Maomi.InjectOnAttribute";
     public const string InjectModuleAttributeName = "Maomi.InjectModuleAttribute";
     public const string FromKeyedServicesAttributeName = "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute";
+
+    // 同一次编译中的候选类共享符号，避免在 IDE 中长期持有已失效的编译。
+    private static readonly ConditionalWeakTable<Compilation, Lazy<MaomiSymbols?>> SymbolsByCompilation = new();
 
     /// <summary>
     /// Maomi.IModule.
@@ -83,6 +87,11 @@ internal sealed class MaomiSymbols
     /// 从编译中解析 Maomi.Core.Aot 的关键类型；未引用运行时库时返回 null.
     /// </summary>
     public static MaomiSymbols? Create(Compilation compilation)
+    {
+        return SymbolsByCompilation.GetValue(compilation, static key => new Lazy<MaomiSymbols?>(() => Resolve(key))).Value;
+    }
+
+    private static MaomiSymbols? Resolve(Compilation compilation)
     {
         var moduleInterface = compilation.GetTypeByMetadataName(ModuleInterfaceName);
         var injectOnAttribute = compilation.GetTypeByMetadataName(InjectOnAttributeName);

@@ -1,5 +1,6 @@
 using AutoFixture;
 using AutoFixture.AutoMoq;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
 using System.Globalization;
@@ -49,6 +50,48 @@ public class I18nStringLocalizerTests
         var result = _localizer[name];
 
         Assert.Equal(localizedString.ToString(), result.ToString());
+    }
+
+    /// <summary>普通查询和格式化查询未命中时都只访问一次匹配的资源.</summary>
+    [Fact]
+    public void MissingKeyProbesEachMatchingResourceOncePerLookup()
+    {
+        var culture = CultureInfo.GetCultureInfo("zh-CN");
+        var resource = new Mock<I18nResource>();
+        resource.SetupGet(r => r.SupportedCulture).Returns(culture);
+        resource.Setup(r => r.Get("zh-CN", "missing")).Returns(new LocalizedString("missing", "missing", true));
+        _resourceFactoryMock.SetupGet(f => f.Resources).Returns(new[] { resource.Object });
+        _resourceFactoryMock.SetupGet(f => f.ServiceResources).Returns(Array.Empty<Type>());
+        _contextMock.SetupGet(c => c.Culture).Returns(culture);
+
+        Assert.True(_localizer["missing"].ResourceNotFound);
+        Assert.True(_localizer["missing {0}", "value"].ResourceNotFound);
+        resource.Verify(r => r.Get("zh-CN", "missing"), Times.Once);
+        resource.Verify(r => r.Get("zh-CN", "missing {0}", It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>泛型查找保留静态资源优先级，并在切换语言后按当前上下文取值.</summary>
+    [Fact]
+    public void TypedLookupPreservesStaticPriorityAndFormattedServiceFallback()
+    {
+        var context = new I18nContext { Culture = CultureInfo.GetCultureInfo("en-US") };
+        var factory = I18nHelper.CreateFactory();
+        var type = typeof(I18nStringLocalizerTests);
+        factory.Add(new DictionaryResource<I18nStringLocalizerTests>(
+            context.Culture, new Dictionary<string, object> { ["key"] = "Hello {0}" }, type.Assembly));
+        var fallback = new DictionaryResource<I18nStringLocalizerTests>(
+            CultureInfo.GetCultureInfo("zh-CN"), new Dictionary<string, object> { ["key"] = "你好 {0}", ["other"] = "早安 {0}" }, type.Assembly);
+        factory.AddServiceType(fallback.GetType());
+        using var services = new ServiceCollection().AddSingleton(fallback).BuildServiceProvider();
+        var localizer = new I18nStringLocalizer<I18nStringLocalizerTests>(context, factory, services, new LocalizationOptions());
+
+        Assert.Equal("Hello A", localizer["key", "A"].Value);
+        Assert.Equal("早安 B", localizer["other", "B"].Value);
+        context.Culture = fallback.SupportedCulture;
+        Assert.Equal("你好 C", localizer["key", "C"].Value);
+        var missing = localizer["missing {0}", "D"];
+        Assert.True(missing.ResourceNotFound);
+        Assert.Equal("missing D", missing.Value);
     }
 
     [Fact]

@@ -6,8 +6,10 @@
 
 using System.Buffers;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace Maomi.I18n;
 
@@ -60,12 +62,14 @@ public static class JsonResourceExtensions
             foreach (var file in files)
             {
                 var language = Path.GetFileNameWithoutExtension(file.Name);
-                var text = File.ReadAllText(file.FullName);
-                var dic = ReadJsonHelper.Read(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(text)), new JsonReaderOptions { AllowTrailingCommas = true });
+                var entries = ReadJsonFile(file.FullName);
 
-                DictionaryResource jsonResource = (Activator.CreateInstance(
+                var jsonResource = (DictionaryResource)Activator.CreateInstance(
                     typeof(DictionaryResource<>).MakeGenericType(assembly.GetTypes()[0]),
-                    new object[] { new CultureInfo(language), dic, assembly }) as DictionaryResource)!;
+                    BindingFlags.Instance | BindingFlags.NonPublic,
+                    binder: null,
+                    args: new object[] { new CultureInfo(language), entries, assembly },
+                    culture: null)!;
                 resourceFactory.Add(jsonResource);
             }
         }
@@ -89,10 +93,9 @@ public static class JsonResourceExtensions
         foreach (var file in files)
         {
             var language = Path.GetFileNameWithoutExtension(file.Name);
-            var text = File.ReadAllText(file.FullName);
-            var dic = ReadJsonHelper.Read(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(text)), new JsonReaderOptions { AllowTrailingCommas = true });
+            var entries = ReadJsonFile(file.FullName);
 
-            DictionaryResource jsonResource = new DictionaryResource(new CultureInfo(language), dic);
+            DictionaryResource jsonResource = new DictionaryResource(new CultureInfo(language), entries);
             resourceFactory.Add(jsonResource);
         }
 
@@ -117,10 +120,9 @@ public static class JsonResourceExtensions
         foreach (var file in files)
         {
             var language = Path.GetFileNameWithoutExtension(file.Name);
-            var text = File.ReadAllText(file.FullName);
-            var dic = ReadJsonHelper.Read(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(text)), new JsonReaderOptions { AllowTrailingCommas = true });
+            var entries = ReadJsonFile(file.FullName);
 
-            DictionaryResource<T> jsonResource = new DictionaryResource<T>(new CultureInfo(language), dic, typeof(T).Assembly);
+            DictionaryResource<T> jsonResource = new DictionaryResource<T>(new CultureInfo(language), entries, typeof(T).Assembly);
             resourceFactory.Add(jsonResource);
         }
 
@@ -136,13 +138,9 @@ public static class JsonResourceExtensions
     /// <returns><see cref="I18nResourceFactory"/>.</returns>
     public static I18nResourceFactory AddJsonFile(this I18nResourceFactory resourceFactory, string language, string jsonFile)
     {
-        string s = File.ReadAllText(jsonFile);
-        Dictionary<string, object> kvs = ReadJsonHelper.Read(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(s)), new JsonReaderOptions
-        {
-            AllowTrailingCommas = true
-        });
+        var entries = ReadJsonFile(jsonFile);
 
-        DictionaryResource resource = new DictionaryResource(new CultureInfo(language), kvs);
+        DictionaryResource resource = new DictionaryResource(new CultureInfo(language), entries);
         resourceFactory.Add(resource);
         return resourceFactory;
     }
@@ -158,14 +156,46 @@ public static class JsonResourceExtensions
     public static I18nResourceFactory AddJsonFile<T>(this I18nResourceFactory resourceFactory, string language, string jsonFile)
         where T : class
     {
-        string s = File.ReadAllText(jsonFile);
-        Dictionary<string, object> kvs = ReadJsonHelper.Read(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(s)), new JsonReaderOptions
-        {
-            AllowTrailingCommas = true
-        });
+        var entries = ReadJsonFile(jsonFile);
 
-        DictionaryResource<T> resource = new DictionaryResource<T>(new CultureInfo(language), kvs, typeof(T).Assembly);
+        DictionaryResource<T> resource = new DictionaryResource<T>(new CultureInfo(language), entries, typeof(T).Assembly);
         resourceFactory.Add(resource);
         return resourceFactory;
+    }
+
+    private static JsonResourceBuffer ReadJsonFile(string path)
+    {
+        var bytes = ReadUtf8Bytes(path);
+        return ReadJsonHelper.ReadResources(new ReadOnlySequence<byte>(bytes), new JsonReaderOptions { AllowTrailingCommas = true });
+    }
+
+    private static ReadOnlyMemory<byte> ReadUtf8Bytes(string path)
+    {
+        using var stream = File.OpenRead(path);
+        long length = stream.CanSeek ? stream.Length : 0;
+        if (length > 0 && length <= Array.MaxLength)
+        {
+            // 先识别 UTF-16/32 的 BOM，避免为这些文件额外分配整份字节数组。
+            Span<byte> header = stackalloc byte[4];
+            int count = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            bool hasUnicodeBom = header[..count] is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..] or [0, 0, 0xFE, 0xFF];
+            stream.Position = 0;
+            if (!hasUnicodeBom)
+            {
+                var bytes = GC.AllocateUninitializedArray<byte>((int)length);
+                int read = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+                if (read == bytes.Length && stream.ReadByte() == -1 && Utf8.IsValid(bytes))
+                {
+                    var bom = Encoding.UTF8.Preamble;
+                    return bytes.AsSpan().StartsWith(bom) ? bytes.AsMemory(bom.Length) : bytes;
+                }
+
+                stream.Position = 0;
+            }
+        }
+
+        // 沿用 File.ReadAllText 的编码检测和无效字节替换行为。
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return Encoding.UTF8.GetBytes(reader.ReadToEnd());
     }
 }

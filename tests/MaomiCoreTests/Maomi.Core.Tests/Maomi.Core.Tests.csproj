@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Shared\RegistrationContractTests.cs" Link="Shared\RegistrationContractTests.cs" />
     <ProjectReference Include="..\..\..\framework\Maomi.Core\Maomi.Core.csproj" />
   </ItemGroup>
 

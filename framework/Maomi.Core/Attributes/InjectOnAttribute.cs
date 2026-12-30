@@ -30,8 +30,13 @@ public class InjectOnAttribute : Attribute
     public InjectScheme Scheme { get; set; }
 
     /// <summary>
-    /// 将自己也注册到容器中.
+    /// 是否将实现类自身作为独立服务额外注册，默认为 false.
     /// </summary>
+    /// <remarks>
+    /// 按接口或父类自动注册时，若没有可用的候选类型，仍会注册实现类自身。
+    /// <see cref="InjectScheme.Some"/> 和 <see cref="InjectScheme.None"/> 不使用此兜底规则。
+    /// 接口与实现类分别注册时，各自管理实例，即使生命周期为 Scoped 或 Singleton 也不共享实例。
+    /// </remarks>
     public bool Own { get; set; } = false;
 
     /// <summary>

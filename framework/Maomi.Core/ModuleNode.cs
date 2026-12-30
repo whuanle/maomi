@@ -9,7 +9,7 @@ namespace Maomi;
 /// <summary>
 /// 模块节点.
 /// </summary>
-public class ModuleNode
+public class ModuleNode : IEquatable<ModuleNode>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ModuleNode"/> class.
@@ -75,18 +75,14 @@ public class ModuleNode
     }
 
     /// <inheritdoc/>
+    public bool Equals(ModuleNode? other)
+    {
+        return other is not null && ModuleType == other.ModuleType;
+    }
+
+    /// <inheritdoc/>
     public override bool Equals(object? obj)
     {
-        if (obj == null)
-        {
-            return false;
-        }
-
-        if (obj is ModuleNode module)
-        {
-            return GetHashCode() == module.GetHashCode();
-        }
-
-        return false;
+        return obj is ModuleNode other && Equals(other);
     }
 }

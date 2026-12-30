@@ -50,6 +50,44 @@ public class MaomiAotGeneratorTests
         Assert.Contains("MaomiAotInitialize", registry.SourceText);
     }
 
+    /// <summary>构造参数、命名属性和快捷特性应生成相同生命周期的注册调用.</summary>
+    [Theory]
+    [InlineData("Singleton")]
+    [InlineData("Scoped")]
+    [InlineData("Transient")]
+    public void GenerateMatchingLifetimeForAllAttributeForms(string lifetime)
+    {
+        var source = $$"""
+            using Maomi;
+            using Microsoft.Extensions.DependencyInjection;
+
+            [InjectOn(ServiceLifetime.{{lifetime}})]
+            public sealed class Positional { }
+
+            [InjectOn(Lifetime = ServiceLifetime.{{lifetime}})]
+            public sealed class Named { }
+
+            [InjectOn{{lifetime}}]
+            public sealed class Shorthand { }
+
+            [InjectOn(ServiceLifetime.{{lifetime}}, ServiceKey = "store")]
+            public sealed class Keyed { }
+
+            public sealed class AppModule : IModule
+            {
+                public void ConfigureServices(ServiceContext context) { }
+            }
+            """;
+
+        var (diagnostics, sources) = GeneratorTestRunner.RunGenerator(source);
+        Assert.Empty(diagnostics);
+        var registry = Assert.Single(sources).SourceText;
+        Assert.Contains($"services.Add{lifetime}(typeof(global::Positional),", registry);
+        Assert.Contains($"services.Add{lifetime}(typeof(global::Named),", registry);
+        Assert.Contains($"services.Add{lifetime}(typeof(global::Shorthand),", registry);
+        Assert.Contains($"services.AddKeyed{lifetime}(typeof(global::Keyed),", registry);
+    }
+
     [Fact]
     public void Report_Loop_Dependency_Error_And_Skip_Generation()
     {

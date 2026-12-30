@@ -17,9 +17,9 @@ namespace Maomi.Core.Aot.Generators;
 /// </summary>
 internal enum MaomiLifetime
 {
-    Transient = 0,
+    Singleton = 0,
     Scoped = 1,
-    Singleton = 2
+    Transient = 2
 }
 
 /// <summary>

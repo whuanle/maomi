@@ -20,18 +20,20 @@ public static class ModuleExtensions
     /// <summary>
     /// 注册模块化服务.
     /// </summary>
+    /// <remarks>模块初始化和扫描结束时释放临时容器。运行期服务请从正式容器解析.</remarks>
     /// <typeparam name="TModule">入口模块.</typeparam>
     /// <param name="services"><see cref="IServiceCollection"/>.</param>
     /// <param name="options">配置.</param>
     public static void AddModule<TModule>(this IServiceCollection services, Action<ModuleOptions>? options = null)
         where TModule : IModule
     {
-        AddModule(services, typeof(TModule));
+        AddModule(services, typeof(TModule), options);
     }
 
     /// <summary>
     /// 注册模块化服务.
     /// </summary>
+    /// <remarks>模块初始化和扫描结束时释放临时容器。运行期服务请从正式容器解析.</remarks>
     /// <param name="services"><see cref="IServiceCollection"/>.</param>
     /// <param name="startupModule">入口模块.</param>
     /// <param name="optionBuilder">配置.</param>
@@ -39,7 +41,7 @@ public static class ModuleExtensions
     {
         ArgumentNullException.ThrowIfNull(startupModule, nameof(startupModule));
 
-        if (startupModule.GetInterface(nameof(IModule)) == null)
+        if (startupModule == typeof(IModule) || !typeof(IModule).IsAssignableFrom(startupModule))
         {
             throw new TypeLoadException($"{startupModule?.Name} does not implement {nameof(IModule)}");
         }
@@ -50,8 +52,7 @@ public static class ModuleExtensions
             optionBuilder.Invoke(initOptions);
         }
 
-        var ioc = services.BuildServiceProvider();
-        ModuleBuilder moduleBuilder = new(services, initOptions, startupModule);
+        using ModuleBuilder moduleBuilder = new(services, initOptions, startupModule);
         moduleBuilder.Build();
     }
 }

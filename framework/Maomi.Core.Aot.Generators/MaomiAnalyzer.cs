@@ -278,12 +278,10 @@ internal static class MaomiAnalyzer
             _ => -1
         };
 
-        if (intValue < 0 || intValue > (int)MaomiLifetime.Singleton)
-        {
-            return (MaomiLifetime)(-1);
-        }
-
-        return (MaomiLifetime)intValue;
+        var lifetime = (MaomiLifetime)intValue;
+        return lifetime is MaomiLifetime.Singleton or MaomiLifetime.Scoped or MaomiLifetime.Transient
+            ? lifetime
+            : (MaomiLifetime)(-1);
     }
 
     private static MaomiScheme ToScheme(object? value)

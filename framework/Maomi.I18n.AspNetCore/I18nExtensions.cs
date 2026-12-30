@@ -6,6 +6,7 @@
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 
 namespace Maomi.I18n;
@@ -22,7 +23,15 @@ public static class I18nExtensions
     /// <param name="defaultLanguage">默认语言.</param>
     public static void AddI18nAspNetCore(this IServiceCollection services, string defaultLanguage = "zh-CN")
     {
+        ArgumentNullException.ThrowIfNull(services);
         services.AddI18n(defaultLanguage);
+
+        // AddI18n 刚追加的工厂使用调用方作用域，MVC 需要可跨请求复用的单例工厂。
+        var coreFactory = services.Last(d => d.ServiceType == typeof(IStringLocalizerFactory) && !d.IsKeyedService);
+        services.Remove(coreFactory);
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IStringLocalizerFactory>(sp => new HttpStringLocalizerFactory(
+            sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<IServiceScopeFactory>()));
 
         var resourceFactory = services.BuildServiceProvider().GetRequiredService<I18nResourceFactory>();
 
