@@ -14,11 +14,11 @@
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageIcon>package.png</PackageIcon>
-		<RepositoryUrl>https://github.com/whuanle/maonmi</RepositoryUrl>
+		<RepositoryUrl>https://github.com/whuanle/maomi</RepositoryUrl>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryType>git</RepositoryType>
 		<PackageReleaseNotes>
-			Maomi.OpenScale 是基于 NSwag 的 OpenAPI 文档生成库，支持按路由前缀拆分多份文档（机器面）、schema 自包含裁剪、类型映射与统一错误响应。
+			优化 OpenAPI 架构裁剪，修复 HTTP 文档丢失 ServerUrl 的问题。遵循 IncludeLocalServerAddresses 配置，并在最后执行自定义 PostProcess。
 		</PackageReleaseNotes>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -43,6 +43,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="NSwag.AspNetCore" />
+		<PackageReference Include="YamlDotNet" />
 		<PackageReference Include="StyleCop.Analyzers">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

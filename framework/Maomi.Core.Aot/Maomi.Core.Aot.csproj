@@ -15,11 +15,11 @@
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageIcon>package.png</PackageIcon>
-		<RepositoryUrl>https://github.com/whuanle/maonmi</RepositoryUrl>
+		<RepositoryUrl>https://github.com/whuanle/maomi</RepositoryUrl>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryType>git</RepositoryType>
 		<PackageReleaseNotes>
-			Maomi 框架的 AOT 版本，使用 Roslyn 源生成器在编译期完成模块化分析和依赖注入注册，适用于 NativeAOT 与裁剪发布，运行时零反射。
+			优化源生成器的符号查找和注册代码生成，改进模块初始化时的资源释放。
 		</PackageReleaseNotes>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>

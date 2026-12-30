@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Builder.Extensions;
+锘縰sing Microsoft.AspNetCore.Builder.Extensions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Demo5.HttpApi.Controllers;
@@ -35,14 +35,14 @@ public class WeatherForecastController : ControllerBase
     {
         if (string.IsNullOrEmpty(userName))
         {
-            throw new BusinessException(500, "用户未填写手机号");
+            throw new BusinessException(500, "鐢ㄦ埛鏈～鍐欐墜鏈哄彿");
         }
 
         if (!email.Contains("@"))
         {
-            throw new BusinessException(500, "邮箱格式错误{0}", email);
+            throw new BusinessException(500, "閭鏍煎紡閿欒{0}", email);
         }
 
-        return "创建成功";
+        return "鍒涘缓鎴愬姛";
     }
 }

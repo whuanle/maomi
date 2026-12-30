@@ -57,6 +57,48 @@ public static class OpenScaleServiceCollectionExtensions
     }
 
     /// <summary>
+    /// 把外部服务地址与本机监听地址写入文档 servers.
+    /// </summary>
+    /// <param name="document">OpenAPI 文档.</param>
+    /// <param name="serviceProvider">服务提供者.</param>
+    /// <param name="options">Maomi.OpenScale 配置.</param>
+    internal static void AddServers(OpenApiDocument document, IServiceProvider serviceProvider, OpenScaleOptions options)
+    {
+        if (!string.IsNullOrEmpty(options.ServerUrl))
+        {
+            document.Servers.Add(new OpenApiServer
+            {
+                Url = options.ServerUrl,
+                Description = "User-defined service address"
+            });
+        }
+
+        if (!options.IncludeLocalServerAddresses)
+        {
+            return;
+        }
+
+        var server = serviceProvider.GetService<IServer>();
+        var serverAddressesFeature = server?.Features.Get<IServerAddressesFeature>();
+        if (serverAddressesFeature != null)
+        {
+            foreach (var address in serverAddressesFeature.Addresses)
+            {
+                if (document.Servers.Any(s => s.Url == address))
+                {
+                    continue;
+                }
+
+                document.Servers.Add(new OpenApiServer
+                {
+                    Url = address,
+                    Description = "Local service address"
+                });
+            }
+        }
+    }
+
+    /// <summary>
     /// 校验文档配置的合法性.
     /// </summary>
     /// <param name="options">Maomi.OpenScale 配置.</param>
@@ -183,42 +225,5 @@ public static class OpenScaleServiceCollectionExtensions
                 OpenApiSchemaPruner.Prune(generated);
             }
         };
-    }
-
-    /// <summary>
-    /// 把外部服务地址与本机监听地址写入文档 servers.
-    /// </summary>
-    /// <param name="document">OpenAPI 文档.</param>
-    /// <param name="serviceProvider">服务提供者.</param>
-    /// <param name="options">Maomi.OpenScale 配置.</param>
-    private static void AddServers(OpenApiDocument document, IServiceProvider serviceProvider, OpenScaleOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ServerUrl))
-        {
-            document.Servers.Add(new OpenApiServer
-            {
-                Url = options.ServerUrl,
-                Description = "User-defined service address"
-            });
-        }
-
-        if (!options.IncludeLocalServerAddresses)
-        {
-            return;
-        }
-
-        var server = serviceProvider.GetService<IServer>();
-        var serverAddressesFeature = server?.Features.Get<IServerAddressesFeature>();
-        if (serverAddressesFeature != null)
-        {
-            foreach (var address in serverAddressesFeature.Addresses)
-            {
-                document.Servers.Add(new OpenApiServer
-                {
-                    Url = address,
-                    Description = "Local service address"
-                });
-            }
-        }
     }
 }

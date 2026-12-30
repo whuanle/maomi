@@ -144,6 +144,59 @@ public sealed class RegistrationContractTests
         Assert.Null(services.GetKeyedService<IStore>("missing"));
         Assert.Null(services.GetService<IStore>());
     }
+
+    /// <summary>键控接口和自身注册独立，作用域结束后各释放一次.</summary>
+    [Fact]
+    public async Task KeyedOwnRegistrationsAreDisposedByTheirScope()
+    {
+        await using var provider = _services.BuildServiceProvider(validateScopes: true);
+        Assert.Null(provider.GetService<ILease>());
+        Assert.Null(provider.GetService<Lease>());
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredKeyedService<ILease>("lease"));
+
+        Lease byContract;
+        Lease bySelf;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            byContract = Assert.IsType<Lease>(services.GetRequiredKeyedService<ILease>("lease"));
+            bySelf = services.GetRequiredKeyedService<Lease>("lease");
+            Assert.NotSame(byContract, bySelf);
+            Assert.Same(byContract, services.GetRequiredKeyedService<ILease>("lease"));
+            Assert.Same(bySelf, services.GetRequiredKeyedService<Lease>("lease"));
+            Assert.Equal(0, byContract.Disposals);
+            Assert.Equal(0, bySelf.Disposals);
+        }
+
+        Assert.Equal(1, byContract.Disposals);
+        Assert.Equal(1, bySelf.Disposals);
+    }
+
+    /// <summary>并发作用域各自解析请求服务，键控单例仅在同一容器内共享.</summary>
+    [Fact]
+    public async Task ConcurrentScopesDoNotLeakAcrossProviders()
+    {
+        using var first = _services.BuildServiceProvider(validateScopes: true);
+        using var second = _services.BuildServiceProvider(validateScopes: true);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = Enumerable.Range(0, 32).Select(async i =>
+        {
+            using var scope = (i % 2 == 0 ? first : second).CreateScope();
+            await gate.Task;
+            var consumer = scope.ServiceProvider.GetRequiredService<Consumer>();
+            Assert.Same(consumer.Request, scope.ServiceProvider.GetRequiredService<IRequest>());
+            return consumer;
+        }).ToArray();
+
+        gate.SetResult();
+        var consumers = await Task.WhenAll(pending);
+        Assert.Equal(consumers.Length, consumers.Select(x => x.Request).Distinct(ReferenceEqualityComparer.Instance).Count());
+        Assert.NotSame(consumers[0].Store, consumers[1].Store);
+        for (int i = 0; i < consumers.Length; i++)
+        {
+            Assert.Same(consumers[i % 2].Store, consumers[i].Store);
+        }
+    }
 }
 
 // 使用独立的模块和服务类型，避免与两个测试程序集各自的用例冲突。
@@ -188,6 +241,7 @@ internal interface ISelected { }
 internal interface ISelectedWithSelf { }
 internal interface IOwned { }
 internal interface IStore { }
+internal interface ILease { }
 internal abstract class RequestBase { }
 internal abstract class BaseContract { }
 internal abstract class AnyBase { }
@@ -250,6 +304,18 @@ internal sealed class ReadStore : IStore { }
 
 [InjectOnSingleton(ServiceKey = "write")]
 internal sealed class WriteStore : IStore { }
+
+[InjectOnScoped(ServiceKey = "lease", Own = true)]
+internal sealed class Lease : ILease, IAsyncDisposable
+{
+    public int Disposals { get; private set; }
+
+    public ValueTask DisposeAsync()
+    {
+        Disposals++;
+        return ValueTask.CompletedTask;
+    }
+}
 
 [InjectOnScoped]
 internal sealed class Consumer(IRequest request, [FromKeyedServices("write")] IStore store)

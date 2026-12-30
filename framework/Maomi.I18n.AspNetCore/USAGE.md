@@ -2,10 +2,10 @@
 
 ## 用途与环境
 
-`Maomi.I18n.AspNetCore` 将 `Maomi.I18n` 接入 ASP.NET Core 请求本地化，包括请求文化解析、HTTP 上下文和 DataAnnotations。支持 `net8.0`、`net9.0`、`net10.0`；该包依赖 `Maomi.I18n`。
+`Maomi.I18n.AspNetCore` 将 `Maomi.I18n` 接入 ASP.NET Core 请求本地化，包括请求文化解析、HTTP 上下文和 DataAnnotations。支持 `net8.0`、`net9.0`、`net10.0`、`net11.0`；该包依赖 `Maomi.I18n`。
 
 ```bash
-dotnet add package Maomi.I18n.AspNetCore --version 2.5.0
+dotnet add package Maomi.I18n.AspNetCore --version 2.6.0
 ```
 
 JSON 资源格式、路径和本地化器用法见 `Maomi.I18n` 的 `USAGE.md`。注册资源时使用 `AddI18nResource`，并在应用启动前将 JSON 文件复制到运行目录。

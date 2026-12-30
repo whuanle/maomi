@@ -19,7 +19,7 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryType>git</RepositoryType>
 		<PackageReleaseNotes>
-			Maomi.I18n 是一个便于使用的、简洁的 i18n 多语言框架。
+			同步升级 Maomi.I18n，使用优化后的 JSON 资源加载和查找逻辑。
 		</PackageReleaseNotes>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>

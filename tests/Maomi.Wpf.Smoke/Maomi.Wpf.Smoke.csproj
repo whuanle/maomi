@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../demo/5/Demo5Wpf/Demo5Wpf.csproj" />
+    <!-- AddI18nWpf 从入口程序集读取资源，切换语言时再通过 pack URI 加载 Demo5Wpf 程序集。 -->
+    <Page Include="../../demo/5/Demo5Wpf/Localization/*.xaml" Link="Localization/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

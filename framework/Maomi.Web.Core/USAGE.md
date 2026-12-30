@@ -2,13 +2,13 @@
 
 ## 用途与环境
 
-`Maomi.Web.Core` 为 ASP.NET Core 提供 `MaomiWebModule`、常用 API 响应模型，并集成 Maomi 模块、i18n 与 Swagger 包。支持 `net10.0`。
+`Maomi.Web.Core` 为 ASP.NET Core 提供 `MaomiWebModule`、常用 API 响应模型，并集成 Maomi 模块与 i18n。支持 `net8.0`、`net9.0`、`net10.0`、`net11.0`。
 
 ```bash
-dotnet add package Maomi.Web.Core --version 2.5.0
+dotnet add package Maomi.Web.Core --version 2.6.0
 ```
 
-项目依赖 `Maomi.Core`、`Maomi.I18n.AspNetCore`、`Maomi.I18n` 和 `Maomi.Swagger`。Web 项目需引用 ASP.NET Core shared framework。`MaomiWebModule` 会注册 `AddI18nAspNetCore()`、Controllers 和 `AddI18nDataAnnotation()`；不会自动启用 Swagger endpoint/UI。
+项目依赖 `Maomi.Core`、`Maomi.I18n.AspNetCore` 和 `Maomi.I18n`。Web 项目需引用 ASP.NET Core shared framework。`MaomiWebModule` 会注册 `AddI18nAspNetCore()`、Controllers 和 `AddI18nDataAnnotation()`；不会自动启用 Swagger endpoint/UI。
 
 ## 接入模块
 
@@ -40,7 +40,7 @@ public sealed class AppModule : IModule
 }
 ```
 
-依赖模块先执行 `ConfigureServices`，因此 `MaomiWebModule` 的 i18n/MVC 注册先于 `AppModule` 的资源注册。确认资源 JSON 已复制到输出目录。需要 Swagger 时，另在服务配置中调用 `AddMaomiSwaggerGen`，并在 host pipeline 中调用 `UseMaomiSwagger`。
+依赖模块先执行 `ConfigureServices`，因此 `MaomiWebModule` 的 i18n/MVC 注册先于 `AppModule` 的资源注册。确认资源 JSON 已复制到输出目录。需要 OpenAPI 文档时，可单独安装并配置 `Maomi.OpenScale`。
 
 ## 响应模型
 
@@ -68,4 +68,3 @@ public sealed class ItemsController : ControllerBase
 - `UseI18n()` 要在 controller endpoint 执行前调用；如需从路由值读取文化，先 `UseRouting()`。使用 `HttpI18nContext` 时，确保 `IHttpContextAccessor` 已注册。
 - `MaomiWebModule` 会注册 MVC 和数据注解本地化，但不会自动加载 JSON 资源；在后续模块的 `ConfigureServices` 中用 `AddI18nResource` 注册。
 - `Res.IsSuccess` 仅检查数字 200，不会把其它成功码视为成功，也不会自动映射为 HTTP 状态码。
-- `Maomi.Web.Core` 目标为 `net10.0`；消费应用需选择兼容的 .NET SDK / TFM。

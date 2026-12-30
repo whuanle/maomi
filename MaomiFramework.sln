@@ -198,6 +198,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale", "framewor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.OpenScale.TestHost", "tests\Maomi.OpenScale.TestHost\Maomi.OpenScale.TestHost.csproj", "{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maomi.Demo.Tests", "tests\Maomi.Demo.Tests\Maomi.Demo.Tests.csproj", "{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -1108,6 +1110,18 @@ Global
 		{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}.Release|x64.Build.0 = Release|Any CPU
 		{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}.Release|x86.ActiveCfg = Release|Any CPU
 		{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64}.Release|x86.Build.0 = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|x64.Build.0 = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Debug|x86.Build.0 = Debug|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|x64.ActiveCfg = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|x64.Build.0 = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|x86.ActiveCfg = Release|Any CPU
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1202,6 +1216,7 @@ Global
 		{02E8C96A-9688-428A-AA92-E0BE18231A00} = {3A55CC00-3A93-030B-0430-62E24350DFD6}
 		{40C3C004-6C4D-414B-83B8-33FC09935C0E} = {34494A92-1E89-46E6-8504-A8558E9B43AC}
 		{8E1A2F57-4B6C-4D3E-9A21-5F0C7D8B1E64} = {34494A92-1E89-46E6-8504-A8558E9B43AC}
+		{E76CBFDB-5026-4DF5-AF21-B8D37ADB7C8F} = {34494A92-1E89-46E6-8504-A8558E9B43AC}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0912EEF8-B8DF-4911-825C-B9B65FC0A716}

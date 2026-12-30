@@ -5,7 +5,7 @@
 `Maomi.Core.Aot` 是 `Maomi.Core` 的 AOT 版本，使用 Roslyn 源生成器在**编译期**完成模块依赖分析和带 `InjectOn` 特性服务的发现，生成零反射的注册代码，适用于 NativeAOT、裁剪发布和普通发布。支持 `net8.0`、`net9.0`、`net10.0`、`net11.0`。
 
 ```bash
-dotnet add package Maomi.Core.Aot --version 2.5.0
+dotnet add package Maomi.Core.Aot --version 2.6.0
 ```
 
 包依赖 `Microsoft.Extensions.DependencyInjection` 和 `Microsoft.Extensions.Configuration.Abstractions`，并自带源生成器（引用包时自动生效，无需额外配置）。应用需自备 `IServiceCollection`。
@@ -33,9 +33,6 @@ public sealed class SystemClock : IClock
 [InjectModule<ClockModule>]
 public sealed class AppModule : IModule
 {
-    private readonly IClock _clock;
-    public AppModule(IClock clock) => _clock = clock;   // 模块支持构造函数注入
-
     public void ConfigureServices(ServiceContext context) { }
 }
 
@@ -55,7 +52,7 @@ public sealed class ClockModule : IModule
 
 编译期扫描模块树程序集中带 `InjectOnAttribute` 的具体类（不扫描接口、抽象类、静态类；支持嵌套类，这一行为与 Maomi.Core 跳过公共嵌套类不同）。`InjectOnScoped`、`InjectOnSingleton`、`InjectOnTransient` 分别选择生命周期；`InjectScheme` 可选 `OnlyInterfaces`、`OnlyBaseClass`、`Any`、`Some`、`None`。
 
-**注册语义（与 Maomi.Core 的差异）：** Maomi.Core 在 `OnlyInterfaces`、`OnlyBaseClass`、`Any` 模式下总是额外注册实现类自身；`Maomi.Core.Aot` 修正了这一行为——只有当**没有找到任何候选服务类型**或显式设置 `Own = true` 时，才会注册实现类自身。`Some` 只注册 `ServiceTypes` 列表（为空时编译警告 `MAOMI004`，`Own = true` 时额外注册自身）；`None` 只在 `Own = true` 时注册自身。
+`OnlyInterfaces`、`OnlyBaseClass`、`Any` 与 Maomi.Core 的注册规则一致。只有当**没有找到任何候选服务类型**或显式设置 `Own = true` 时，才会注册实现类自身。`Some` 只注册 `ServiceTypes` 列表（为空时编译警告 `MAOMI004`，`Own = true` 时额外注册自身）；`None` 只在 `Own = true` 时注册自身。
 
 ```csharp
 public interface ICacheService { }
@@ -78,7 +75,6 @@ public sealed class CacheService : ICacheService { }
 
 - 移除 `ModuleCore.TypeFilter` 类型过滤钩子（编译期扫描无此钩子）。
 - 移除 `ModuleOptions`（`CustomAssembies`、`FilterServiceTypes`）：没有运行时扫描，扫描范围在编译期固定为模块树程序集；带 `InjectOn` 特性但所在程序集没有模块的类型不会被注册，编译期给出提示 `MAOMI002`。
-- 修正 `OnlyInterfaces`、`OnlyBaseClass`、`Any` 模式总是自注册实现类的行为（见上文）。
 - 模块类必须是非抽象、非静态、非泛型类（支持嵌套类）；`[InjectModule]` 依赖的模块必须可见且合法，否则编译报错 `MAOMI005`。
 - 不支持开放式泛型服务注册（回退为 `typeof` 注册并提示 `MAOMI003`，NativeAOT 下解析开放式泛型有裁剪风险）。
 

@@ -350,10 +350,12 @@ public class MaomiAotGeneratorTests
         Assert.Contains("Register__", registry.SourceText);
     }
 
-    [Fact]
-    public void Report_Error_When_Dependency_Is_Not_A_Module()
+    [Theory]
+    [InlineData("[InjectModule(typeof(NotAModule))]", false)]
+    [InlineData("[InjectModule<NotAModule>]", true)]
+    public void Report_Error_When_Dependency_Is_Not_A_Module(string attribute, bool violatesConstraint)
     {
-        var source = """
+        var source = $$"""
             using Maomi;
             using Microsoft.Extensions.DependencyInjection;
 
@@ -361,7 +363,7 @@ public class MaomiAotGeneratorTests
             {
             }
 
-            [InjectModule<NotAModule>]
+            {{attribute}}
             public sealed class AppModule : IModule
             {
                 public void ConfigureServices(ServiceContext context) { }
@@ -369,7 +371,14 @@ public class MaomiAotGeneratorTests
             """;
 
         var (diagnostics, sources) = GeneratorTestRunner.RunGenerator(source);
-        GeneratorTestRunner.AssertNoCompilationErrors(diagnostics);
+        if (violatesConstraint)
+        {
+            Assert.Equal("CS0311", Assert.Single(diagnostics, d => d.Id.StartsWith("CS", StringComparison.Ordinal)).Id);
+        }
+        else
+        {
+            GeneratorTestRunner.AssertNoCompilationErrors(diagnostics);
+        }
 
         Assert.Contains(diagnostics, d => d.Id == "MAOMI005" && d.Severity == DiagnosticSeverity.Error);
         Assert.Empty(sources);

@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 
 namespace Maomi.I18n.Tests;
 
@@ -10,6 +12,47 @@ public sealed class JsonResourceLoadingTests : IDisposable
 {
     private const string Language = "zh-CN";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+
+    /// <summary>从磁盘读入两种语言，异步切换作用域后仍区分空翻译、缺失键和默认语言回退。</summary>
+    [Fact]
+    public async Task JsonResourcesFollowNestedAsyncCultureScopes()
+    {
+        File.WriteAllText(Path.Combine(_root.FullName, "en-US.json"),
+            """{"cart":{"items":[null,"Item {0}"],"title":"Cart"}}""", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(_root.FullName, "zh-CN.json"),
+            """{"cart":{"items":["默认值","商品 {0}"],"title":"购物车","extra":"补充"}}""", Encoding.Unicode);
+        var services = new ServiceCollection();
+        services.AddI18n(Language);
+        services.AddSingleton(new DictionaryResource<JsonResourceLoadingTests>(
+            CultureInfo.GetCultureInfo(Language),
+            new Dictionary<string, object> { ["cart:fallback"] = "容器回退", ["cart:items[0]"] = "不应覆盖空翻译" },
+            typeof(JsonResourceLoadingTests).Assembly));
+        services.AddI18nResource(f => f.AddJsonDirectory<JsonResourceLoadingTests>(_root.FullName)
+            .AddServiceType(typeof(DictionaryResource<JsonResourceLoadingTests>)));
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+        var localizer = scope.ServiceProvider.GetRequiredService<IStringLocalizerFactory>().Create(typeof(JsonResourceLoadingTests));
+        var original = CultureInfo.CurrentCulture;
+        using (new I18nScope("en-US"))
+        {
+            Assert.Equal("Cart", localizer["cart:title"].Value);
+            Assert.False(localizer["cart:items[0]"].ResourceNotFound);
+            Assert.Equal(string.Empty, localizer["cart:items[0]"].Value);
+            // 默认语言回退仅查找服务资源，静态 JSON 按当前语言精确匹配。
+            Assert.True(localizer["cart:extra"].ResourceNotFound);
+            Assert.Equal("容器回退", localizer["cart:fallback"].Value);
+            await Task.WhenAll(Enumerable.Range(0, 24).Select(async i =>
+            {
+                using var nested = new I18nScope(i % 2 == 0 ? Language : "en-US");
+                await Task.Yield();
+                Assert.Equal(i % 2 == 0 ? $"商品 {i}" : $"Item {i}", localizer["cart:items[1]", i].Value);
+            }));
+            Assert.Equal("Cart", localizer["cart:title"].Value);
+            Assert.True(localizer["cart:missing"].ResourceNotFound);
+        }
+
+        Assert.Same(original, CultureInfo.CurrentCulture);
+    }
 
     /// <summary>文件和目录入口使用相同的解码、键名拼接和覆盖规则。</summary>
     /// <param name="encodingName">测试文件编码。</param>

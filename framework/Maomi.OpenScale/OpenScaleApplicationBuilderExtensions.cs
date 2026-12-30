@@ -67,6 +67,27 @@ public static class OpenScaleApplicationBuilderExtensions
         {
             c.Path = "/openapi/{documentName}.json";
             setupOpenApi?.Invoke(c);
+
+            if (options.IncludeLocalServerAddresses && string.IsNullOrEmpty(options.ServerUrl))
+            {
+                return;
+            }
+
+            // NSwag 返回 HTTP 文档前会用请求地址覆盖生成阶段的 servers。
+            var postProcess = c.PostProcess;
+            c.PostProcess = (document, request) =>
+            {
+                var requestServer = document.Servers.FirstOrDefault();
+                document.Servers.Clear();
+                OpenScaleServiceCollectionExtensions.AddServers(document, request.HttpContext.RequestServices, options);
+                if (options.IncludeLocalServerAddresses && requestServer != null &&
+                    !document.Servers.Any(s => s.Url == requestServer.Url))
+                {
+                    document.Servers.Add(requestServer);
+                }
+
+                postProcess?.Invoke(document, request);
+            };
         });
 
         if (isDevelopment)

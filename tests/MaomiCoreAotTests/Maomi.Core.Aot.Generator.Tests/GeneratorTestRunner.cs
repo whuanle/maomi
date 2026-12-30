@@ -16,6 +16,8 @@ namespace Maomi.Core.Aot.Generator.Tests;
 /// </summary>
 internal static class GeneratorTestRunner
 {
+    private static readonly ImmutableArray<MetadataReference> DefaultReferences = LoadDefaultReferences();
+
     /// <summary>
     /// 生成器输出的单个源文件.
     /// </summary>
@@ -31,7 +33,7 @@ internal static class GeneratorTestRunner
         string userSource,
         IEnumerable<MetadataReference>? extraReferences = null)
     {
-        var references = LoadDefaultReferences();
+        var references = DefaultReferences;
         if (extraReferences != null)
         {
             references = references.AddRange(extraReferences);
@@ -52,7 +54,9 @@ internal static class GeneratorTestRunner
             .Select(tree => new GeneratedSource(tree.FilePath, tree.ToString()))
             .ToImmutableArray();
 
-        return (generatorDiagnostics, generated);
+        // 生成器诊断不包含 C# 编译错误，必须同时检查加入生成源码后的编译结果。
+        var errors = outputCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error);
+        return (generatorDiagnostics.AddRange(errors), generated);
     }
 
     /// <summary>
@@ -65,7 +69,7 @@ internal static class GeneratorTestRunner
         var compilation = CSharpCompilation.Create(
             assemblyName: "Maomi.Core.Aot.Generator.Tests.Library",
             syntaxTrees: new[] { CSharpSyntaxTree.ParseText(source) },
-            references: LoadDefaultReferences(),
+            references: DefaultReferences,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
                 .WithNullableContextOptions(NullableContextOptions.Enable));
 
@@ -109,12 +113,6 @@ internal static class GeneratorTestRunner
         return references.Values.ToImmutableArray();
     }
 
-    private static readonly string[] NativeDllMarkers =
-    {
-        "coreclr", "clrjit", "clretwrc", "clrgc", "clrsynth", "hostpolicy", "hostfxr", "hostdx",
-        "nethost", "mscord", "msquic", "createdump", "Native", "api-ms-win"
-    };
-
     private static void AddReferencesFromDirectory(Dictionary<string, MetadataReference> references, string directory)
     {
         foreach (var file in Directory.EnumerateFiles(directory, "*.dll"))
@@ -125,14 +123,10 @@ internal static class GeneratorTestRunner
                 continue;
             }
 
-            // 跳过原生 DLL（coreclr.dll、msquic.dll、*Native*.dll 等）
-            if (NativeDllMarkers.Any(marker => fileName.Contains(marker, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
             try
             {
+                // Roslyn 延迟读取元数据，先验证程序集清单，避免把运行时原生 DLL 加入引用。
+                _ = AssemblyName.GetAssemblyName(file);
                 references.Add(fileName, MetadataReference.CreateFromFile(file));
             }
             catch (BadImageFormatException)

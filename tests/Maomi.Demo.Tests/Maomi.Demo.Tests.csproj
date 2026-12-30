@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Grpc.AspNetCore" />
+    <Protobuf Include="../../demo/5/Demo5.GrpcApi/Protos/greet.proto" ProtoRoot="../../demo/5/Demo5.GrpcApi/Protos" GrpcServices="Client" />
+  </ItemGroup>
+
+  <!-- 只构建示例，在独立进程中运行，避免共享入口类型、配置或语言资源。 -->
+  <ItemGroup>
+    <DemoProject Include="../../demo/1/Demo1.Api/Demo1.Api.csproj" />
+    <DemoProject Include="../../demo/5/Demo5.Console/Demo5.Console.csproj" />
+    <DemoProject Include="../../demo/5/Demo5.Api/Demo5.Api.csproj" />
+    <DemoProject Include="../../demo/5/Demo5.HttpApi/Demo5.HttpApi.csproj" />
+    <DemoProject Include="../../demo/5/Demo5.GrpcApi/Demo5.GrpcApi.csproj" />
+    <DemoProject Include="../../demo/10/Demo10.Aot/Demo10.Console/Demo10.Console.csproj" />
+    <DemoProject Include="../../demo/10/Maomi.OpenScale.Basic/Maomi.OpenScale.Basic.csproj" />
+    <DemoProject Include="../../demo/10/Maomi.OpenScale.Faces/Maomi.OpenScale.Faces.csproj" />
+    <ProjectReference Include="@(DemoProject)" ReferenceOutputAssembly="false" OutputItemType="DemoBinary" />
+  </ItemGroup>
+
+  <Target Name="RecordDemoPaths" AfterTargets="Build">
+    <WriteLinesToFile File="$(TargetDir)demo-paths.txt" Lines="@(DemoBinary->'%(FullPath)')" Overwrite="true" />
+  </Target>
+</Project>

@@ -1,0 +1,15 @@
+{
+  "solution": {
+    "path": "..\\MaomiFramework.sln",
+    "projects": [
+      "framework\\Maomi.I18n.Tests\\Maomi.I18n.Tests.csproj",
+      "framework\\Maomi.Web.Core.Test\\Maomi.Web.Core.Test.csproj",
+      "tests\\MaomiCoreTests\\Maomi.Core.Tests\\Maomi.Core.Tests.csproj",
+      "tests\\MaomiCoreTests\\MultipleModule\\MultipleModule.csproj",
+      "tests\\MaomiCoreAotTests\\Maomi.Core.Aot.Tests\\Maomi.Core.Aot.Tests.csproj",
+      "tests\\MaomiCoreAotTests\\Maomi.Core.Aot.Generator.Tests\\Maomi.Core.Aot.Generator.Tests.csproj",
+      "tests\\Maomi.OpenScale.Tests\\Maomi.OpenScale.Tests.csproj",
+      "tests\\Maomi.Demo.Tests\\Maomi.Demo.Tests.csproj"
+    ]
+  }
+}

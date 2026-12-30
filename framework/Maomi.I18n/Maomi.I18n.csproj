@@ -18,7 +18,7 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryType>git</RepositoryType>
 		<PackageReleaseNotes>
-			Maomi.I18n 是一个便于使用的、简洁的 i18n 多语言框架。
+			优化 JSON 资源加载、查找和格式化。AddI18n 注册的 IStringLocalizerFactory 改为 Scoped，使用 ASP.NET Core 时请同步升级 Maomi.I18n.AspNetCore。
 		</PackageReleaseNotes>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -14,11 +14,11 @@
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageIcon>package.png</PackageIcon>
-		<RepositoryUrl>https://github.com/whuanle/maonmi</RepositoryUrl>
+		<RepositoryUrl>https://github.com/whuanle/maomi</RepositoryUrl>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryType>git</RepositoryType>
 		<PackageReleaseNotes>
-			Maomi 框架是一个简洁的 .NET 开发框架，具有模块化、自动服务注册等功能。
+			支持在同一次 AddModule 中添加多个模块，复用程序集扫描。修复 Own 与键控服务注册，释放模块初始化时使用的临时容器。
 		</PackageReleaseNotes>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -5,7 +5,7 @@
 `Maomi.OpenScale` 提供基于 NSwag 的 OpenAPI 文档生成能力：按路由前缀拆分多份文档（机器面）、schema 可达性裁剪保证每份文档自包含、类型映射（long/DateTimeOffset/Guid → 字符串）、统一错误响应注入，以及按环境控制文档暴露策略。项目声明支持 `net8.0`、`net9.0`、`net10.0`、`net11.0`。
 
 ```bash
-dotnet add package Maomi.OpenScale --version 2.5.0
+dotnet add package Maomi.OpenScale --version 2.6.0
 ```
 
 扩展方法位于 `Maomi.OpenScale` 命名空间。需先注册 MVC controller 服务。Maomi.OpenScale 不依赖 Maomi.Core 模块框架，可在任意 ASP.NET Core 应用中直接使用；在 Maomi 模块应用中，可在自己的 `IModule.ConfigureServices` 里调用 `AddOpenScale`。
